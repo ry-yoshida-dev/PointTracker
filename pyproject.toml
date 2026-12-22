@@ -1,0 +1,93 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "point-tracker"
+version = "0.0.1"
+authors = [
+  { name = "Ryuto Yoshida" },
+]
+description = "Unified interface for pixel-level point tracking with CoTracker3, TAPIR, TAPNext and AllTracker."
+readme = "README.md"
+requires-python = ">=3.12"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "numpy>=1.26",
+    "pillow>=10.0",
+    "torch>=2.5",
+    "huggingface-hub>=0.25",
+    "opencv-contrib-python>=4.9",
+    "color @ git+https://github.com/ry-yoshida-dev/Color.git",
+    "geometry @ git+https://github.com/ry-yoshida-dev/Geometry.git",
+    "image-container @ git+https://github.com/ry-yoshida-dev/ImageContainer.git",
+    "inference-engine @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git",
+]
+
+[project.urls]
+Homepage = "https://github.com/ry-yoshida-dev/PointTracker"
+"Bug Tracker" = "https://github.com/ry-yoshida-dev/PointTracker/issues"
+
+[project.optional-dependencies]
+cotracker = ["cotracker @ git+https://github.com/ry-yoshida-dev/co-tracker.git"]
+tapnet = ["tapnet @ git+https://github.com/ry-yoshida-dev/tapnet.git"]
+alltracker = ["alltracker @ git+https://github.com/ry-yoshida-dev/alltracker.git"]
+onnx = ["inference-engine[onnx] @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git"]
+triton = ["inference-engine[triton] @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git"]
+dev = [
+    "point-tracker[onnx,triton]",
+    "pytest>=8.0",
+    "pyyaml>=6.0",
+    "types-PyYAML>=6.0",
+    "mypy>=1.13",
+    "basedpyright>=1.20",
+    "ruff>=0.8",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+point_tracker = ["py.typed", "config/*/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = ["slow: loads real model weights from the Hugging Face Hub; run with --run-slow"]
+
+[tool.mypy]
+strict = true
+mypy_path = "src"
+files = ["src", "tests", "examples"]
+
+[[tool.mypy.overrides]]
+module = ["cv2.*"]
+ignore_missing_imports = true
+
+[tool.pyright]
+include = ["src", "tests", "examples"]
+typeCheckingMode = "strict"
+reportUnknownMemberType = false
+reportMissingTypeStubs = false
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "D", "ANN", "ISC001", "ISC002", "PGH003"]
+# Only public classes, methods and functions need docstrings, and multi-line ones are the local style.
+ignore = ["D100", "D104", "D105", "D200"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D100", "D101", "D102", "D103", "D104"]
+
+[tool.uv]
+exclude-newer = "7 days"

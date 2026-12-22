@@ -1,0 +1,30 @@
+# tests
+
+## Overview
+
+Unit tests that run without downloading weights, on drifting fake models and stub graphs, plus comparisons with the
+authors' predictors on real checkpoints (marked `slow`, skipped unless `pytest --run-slow` is given).
+
+## Components
+
+| Component | Description |
+| --------- | ----------- |
+| [conftest.py](./conftest.py) | Shared fixtures (a small random video, settings, a tracker on drifting models) and the `--run-slow` option. |
+| [function_graph.py](./function_graph.py) | `FunctionGraph`: a graph runtime computing its outputs with a Python function, for stub graphs. |
+| [sample_video.py](./sample_video.py) | Frames of a real video for the tests on released checkpoints. |
+| [drifting_models.py](./drifting_models.py) | Offline and streaming fake models whose points drift one pixel right per frame after their query frame. |
+| [test_point_queries.py](./test_point_queries.py) | Grid layouts, the coordinates, grid, mask and dense queries, and reversed query points. |
+| [test_frame_window.py](./test_frame_window.py) | `FrameWindow` sliding, padding and size checks. |
+| [test_model_frames.py](./test_model_frames.py) | CoTracker frame resizing and coordinate round trips, one-pixel frames included. |
+| [test_results.py](./test_results.py) | `PointTracks` selection, frames and gathering, conversion to `Points2D`, visibility checks, `TrackEstimate` joining and `TrackRenderer`. |
+| [test_session.py](./test_session.py) | Point ids, both tracking directions, removal, empty sessions, threshold override and frame checks. |
+| [test_stream.py](./test_stream.py) | Settling after the model's delay, gathering into tracks, finishing and frame size checks. |
+| [test_stream_replay.py](./test_stream_replay.py) | Offline tracking with a streaming model, forward and in both directions. |
+| [test_backend_loader.py](./test_backend_loader.py) | ONNX export of a toy backend tracking like PyTorch, rejection of an export made for another runtime and of unsupported parameters. |
+| [test_cotracker3.py](./test_cotracker3.py) | CoTracker3 on stub graphs: query positions, support grid, frame batching, window settling and carrying, late points and replay. |
+| [test_cotracker3_pretrained.py](./test_cotracker3_pretrained.py) | CoTracker3 offline and online checkpoints matching the authors' predictors on a real video, short streams included (slow). |
+| [test_tapnet.py](./test_tapnet.py) | TAPIR, causal TAPIR and TAPNext on stub graphs: coordinate mapping, level averaging and point batches, points joining mid-stream, backward runs and streams. |
+| [test_tapnet_pretrained.py](./test_tapnet_pretrained.py) | BootsTAPIR, causal BootsTAPIR and BootsTAPNext matching the authors' models on a real video (slow). |
+| [test_alltracker.py](./test_alltracker.py) | AllTracker on stub graphs: padding and sizes, window schedule in both directions, streams with late runs. |
+| [test_alltracker_pretrained.py](./test_alltracker_pretrained.py) | AllTracker offline and streaming matching the authors' demo on a real video (slow). |
+| [test_presets.py](./test_presets.py) | Every YAML preset setting every field and building settings of its backend, and preset coverage of every backend. |

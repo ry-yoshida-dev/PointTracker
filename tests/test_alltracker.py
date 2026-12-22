@@ -1,0 +1,132 @@
+from collections.abc import Mapping
+
+import numpy as np
+import pytest
+import torch
+from PIL import Image
+
+from point_tracker import CoordinatesPointQuery, ImageSize, PointFrame, TrackingDirection, TrackingStream, VideoFrames
+from point_tracker.backends.alltracker.configuration import AllTrackerConfiguration
+from point_tracker.backends.alltracker.graph_runtimes import AllTrackerGraphRuntimes
+from point_tracker.backends.alltracker.stream_tracking_model import AllTrackerStreamTrackingModel
+from point_tracker.backends.alltracker.video_tracking_model import AllTrackerVideoTrackingModel
+from point_tracker.queries import QueryPoints
+from point_tracker.resizing import AllTrackerModelFrame
+
+from .function_graph import FunctionGraph
+
+pytest.importorskip("alltracker")
+
+WIDTH: int = 40
+HEIGHT: int = 24
+CONFIGURATION: AllTrackerConfiguration = AllTrackerConfiguration(window_frame_count=4, window_step=2, iteration_count=1)
+MODEL_SIZE: ImageSize = ImageSize(width=WIDTH, height=HEIGHT)
+
+
+def encode(inputs: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
+    """Feature maps hold the value of their frame, which the tests set to its index."""
+    frames = inputs["frames"]
+    values = frames.mean(dim=(1, 2, 3))
+    return {"feature_maps": values[:, None, None, None].expand(-1, 1, frames.shape[2] // 8, frames.shape[3] // 8)}
+
+
+def refine(inputs: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
+    """Every pixel moves by (frame index - anchor index) in x and y; everything is visible and confident."""
+    window, anchor = inputs["window_feature_maps"], inputs["anchor_feature_map"]
+    offsets = window.mean(dim=(1, 2, 3)) - anchor.mean()
+    count, height, width = window.shape[0], window.shape[2] * 8, window.shape[3] * 8
+    return {
+        "flows": offsets[:, None, None, None].expand(count, 2, height, width),
+        "visibilities": torch.ones(count, height, width),
+        "confidences": torch.ones(count, height, width),
+        "refined_coarse_flows": inputs["coarse_flows"] + 1.0,
+        "refined_coarse_logits": inputs["coarse_logits"],
+    }
+
+
+class StubGraphs:
+    def __init__(self) -> None:
+        self.encoder: FunctionGraph = FunctionGraph(("frames",), ("feature_maps",), encode)
+        self.refiner: FunctionGraph = FunctionGraph(
+            ("anchor_feature_map", "window_feature_maps", "coarse_flows", "coarse_logits"),
+            ("flows", "visibilities", "confidences", "refined_coarse_flows", "refined_coarse_logits"),
+            refine,
+        )
+        self.runtimes: AllTrackerGraphRuntimes = AllTrackerGraphRuntimes(encoder=self.encoder, refiner=self.refiner)
+
+
+def indexed_frames(count: int) -> VideoFrames:
+    pixels = np.broadcast_to(np.arange(count, dtype=np.uint8)[:, None, None, None], (count, HEIGHT, WIDTH, 3))
+    return VideoFrames(pixels=np.ascontiguousarray(pixels))
+
+
+def test_model_frame_pads_and_maps_coordinates_back() -> None:
+    model_frame = AllTrackerModelFrame.for_frames(ImageSize(width=80, height=48), MODEL_SIZE)
+    coordinates = np.array([[0.0, 0.0], [79.0, 47.0]])
+
+    assert model_frame.prepare(VideoFrames(pixels=np.zeros((1, 48, 80, 3), dtype=np.uint8))).shape == (1, 3, 64, 64)
+    np.testing.assert_allclose(model_frame.to_frame(model_frame.to_model(coordinates)), coordinates)
+
+
+def test_model_frame_follows_the_demo_size() -> None:
+    model_frame = AllTrackerModelFrame.for_frames(ImageSize(width=1920, height=1080), None)
+
+    assert model_frame.model_size == ImageSize(width=1024, height=576)
+
+
+@pytest.mark.parametrize("frame_count", [1, 3, 4, 7, 10])
+def test_offline_tracks_both_directions_from_each_query_frame(frame_count: int) -> None:
+    graphs = StubGraphs()
+    model = AllTrackerVideoTrackingModel(graphs.runtimes, CONFIGURATION, MODEL_SIZE, frame_batch_size=3)
+    query_frame = frame_count // 2
+    queries = QueryPoints(
+        frame_indices=np.array([0, query_frame], dtype=np.int64), coordinates=np.array([[5.0, 6.0], [20.0, 10.0]])
+    )
+
+    estimate = model.track(indexed_frames(frame_count), queries, TrackingDirection.BIDIRECTIONAL)
+
+    offsets = np.arange(frame_count, dtype=np.float64)
+    np.testing.assert_allclose(estimate.coordinates[:, 0, 0], 5.0 + offsets, atol=1e-4)
+    np.testing.assert_allclose(estimate.coordinates[:, 1, 1], 10.0 + offsets - query_frame, atol=1e-4)
+    assert len(graphs.encoder.calls) == -(-frame_count // 3)
+
+
+def test_forward_leaves_frames_before_the_query_untracked() -> None:
+    model = AllTrackerVideoTrackingModel(StubGraphs().runtimes, CONFIGURATION, MODEL_SIZE, frame_batch_size=8)
+    queries = QueryPoints(frame_indices=np.array([3], dtype=np.int64), coordinates=np.array([[5.0, 6.0]]))
+
+    estimate = model.track(indexed_frames(6), queries, TrackingDirection.FORWARD)
+
+    assert bool(np.isnan(estimate.coordinates[:3]).all())
+    np.testing.assert_allclose(estimate.coordinates[3:, 0, 0], [5.0, 6.0, 7.0], atol=1e-4)
+
+
+@pytest.mark.parametrize("frame_count", [2, 5, 9])
+def test_stream_matches_offline_forward_tracking(frame_count: int) -> None:
+    graphs = StubGraphs()
+    model = AllTrackerStreamTrackingModel(graphs.runtimes, CONFIGURATION, MODEL_SIZE)
+    stream = TrackingStream(model.start(), model.default_visibility_threshold)
+    frames = indexed_frames(frame_count)
+    late_frame = min(3, frame_count - 1)
+    settled: list[PointFrame] = []
+    settled_counts: list[int] = []
+    for index, pixels in enumerate(frames):
+        query = None
+        if index == 0:
+            query = CoordinatesPointQuery.from_coordinates([(5.0, 6.0)])
+        elif index == late_frame:
+            query = CoordinatesPointQuery.from_coordinates([(20.0, 10.0)])
+        settled.extend(stream.push(Image.fromarray(pixels), query))
+        settled_counts.append(len(settled))
+    settled.extend(stream.finish())
+
+    assert [frame.frame_index for frame in settled] == list(range(frame_count))
+    assert len(graphs.encoder.calls) == frame_count
+    offsets = np.arange(frame_count, dtype=np.float64)
+    np.testing.assert_allclose([frame.coordinates[0, 0] for frame in settled], 5.0 + offsets, atol=1e-4)
+    late = [frame.coordinates[1, 1] for frame in settled[late_frame:]]
+    np.testing.assert_allclose(late, 10.0 + offsets[late_frame:] - late_frame, atol=1e-4)
+    if frame_count >= 9:
+        # The first run settles frames 0-3 on frame 3 but the late run, anchored there, holds frame 3 until its first
+        # window completes on frame 6, when the first run has settled frames up to 5.
+        assert settled_counts[3] == 3 and settled_counts[5] == 3 and settled_counts[6] == 6

@@ -1,0 +1,200 @@
+"""TAPIR, causal BootsTAPIR and BootsTAPNext on released checkpoints against the authors' models.
+
+Runs with ``--run-slow`` and needs the ``tapnet`` extra. Frames are read at the model size, so the authors' models
+see the same pixels, and coordinates differ only by the half pixel of their convention.
+"""
+
+import gc
+from pathlib import Path
+from typing import TYPE_CHECKING, cast
+
+import numpy as np
+import pytest
+import torch
+from PIL import Image
+
+from point_tracker import (
+    CoordinatesPointQuery,
+    FloatArray,
+    PointFrame,
+    PointTrackerSettings,
+    PointTracks,
+    TrackerBackend,
+    TrackingDirection,
+    VideoFrames,
+)
+
+from .sample_video import sample_video
+
+if TYPE_CHECKING:
+    from tapnet.torch import tapir_model
+
+pytestmark = pytest.mark.slow
+
+MODEL_SIZE: tuple[int, int] = (256, 256)
+FRAME_COUNT: int = 5
+POINTS: list[tuple[float, float]] = [(100.0, 80.0), (200.0, 150.0), (60.0, 200.0)]
+LATE_POINTS: list[tuple[float, float]] = [(120.0, 100.0), (30.0, 40.0)]
+LATE_FRAME: int = 2
+TOLERANCE_PIXELS: float = 1e-2
+
+
+def hub_file(name: str) -> Path:
+    import huggingface_hub
+
+    path: str = huggingface_hub.hf_hub_download("google/tapnet", name)
+    return Path(path)
+
+
+def model_frames(video: VideoFrames) -> torch.Tensor:
+    """Convert the video as the authors' models take it: (T, H, W, 3) in [-1, 1]."""
+    return torch.from_numpy(video.pixels).float() / 255.0 * 2.0 - 1.0
+
+
+def model_queries(frame_indices: list[int], points: list[tuple[float, float]]) -> torch.Tensor:
+    """Write queries ``[t, y, x]`` in the authors' convention, pixel centers at +0.5."""
+    return torch.tensor([[float(frame), y + 0.5, x + 0.5] for frame, (x, y) in zip(frame_indices, points, strict=True)])
+
+
+def visibility_probability(occlusion_logits: torch.Tensor, expected_distance_logits: torch.Tensor) -> torch.Tensor:
+    return (1.0 - torch.sigmoid(occlusion_logits)) * (1.0 - torch.sigmoid(expected_distance_logits))
+
+
+@pytest.fixture(autouse=True)
+def limited_threads() -> None:
+    torch.set_num_threads(4)
+
+
+def test_tapir_matches_the_authors_model(video_path: Path) -> None:
+    from tapnet.graphs.tapir.model_loading import TapirModelLoading
+
+    video: VideoFrames = sample_video(video_path, MODEL_SIZE, FRAME_COUNT)
+    checkpoint: Path = hub_file("bootstapir_checkpoint_v2.pt")
+    frame_indices: list[int] = [0] * len(POINTS) + [LATE_FRAME] * len(LATE_POINTS)
+    model = TapirModelLoading.build(TapirModelLoading.read_state_dict(checkpoint), is_causal=False)
+    with torch.no_grad():
+        outputs: dict[str, torch.Tensor] = model(
+            model_frames(video)[None], model_queries(frame_indices, POINTS + LATE_POINTS)[None]
+        )
+    expected_tracks: FloatArray = outputs["tracks"][0].transpose(0, 1).double().numpy() - 0.5
+    expected_scores: torch.Tensor = visibility_probability(outputs["occlusion"][0], outputs["expected_dist"][0]).T
+    del model
+    gc.collect()
+
+    tracker = PointTrackerSettings(backend=TrackerBackend.TAPIR, weights_path=str(checkpoint)).build()
+    session = tracker.start_session(video)
+    session.add_points(0, CoordinatesPointQuery.from_coordinates(POINTS))
+    session.add_points(LATE_FRAME, CoordinatesPointQuery.from_coordinates(LATE_POINTS))
+    tracks: PointTracks = session.track()
+
+    np.testing.assert_allclose(tracks.coordinates, expected_tracks, atol=TOLERANCE_PIXELS)
+    np.testing.assert_array_equal(tracks.is_visible, (expected_scores > 0.5).numpy())
+
+
+def test_causal_tapir_stream_matches_the_authors_online_model(video_path: Path) -> None:
+    from tapnet.graphs.tapir.model_loading import TapirModelLoading
+
+    video: VideoFrames = sample_video(video_path, MODEL_SIZE, FRAME_COUNT)
+    checkpoint: Path = hub_file("causal_bootstapir_checkpoint.pt")
+    model = cast(
+        "tapir_model.TAPIR", TapirModelLoading.build(TapirModelLoading.read_state_dict(checkpoint), is_causal=True)
+    )
+    expected_tracks, expected_scores = run_causal_upstream(
+        model, model_frames(video), model_queries([0] * len(POINTS), POINTS)
+    )
+    del model
+    gc.collect()
+
+    tracker = PointTrackerSettings(backend=TrackerBackend.CAUSAL_TAPIR, weights_path=str(checkpoint)).build()
+    stream = tracker.start_stream()
+    query = CoordinatesPointQuery.from_coordinates(POINTS)
+    settled: list[PointFrame] = list(stream.push(Image.fromarray(video.pixels[0]), query))
+    for pixels in video.pixels[1:]:
+        settled.extend(stream.push(Image.fromarray(pixels)))
+    settled.extend(stream.finish())
+
+    np.testing.assert_allclose(
+        np.stack([frame.coordinates for frame in settled]), expected_tracks - 0.5, atol=TOLERANCE_PIXELS
+    )
+    np.testing.assert_array_equal(np.stack([frame.is_visible for frame in settled]), expected_scores > 0.5)
+
+
+def run_causal_upstream(
+    model: "tapir_model.TAPIR", video: torch.Tensor, query_points: torch.Tensor
+) -> tuple[FloatArray, FloatArray]:
+    """Track online as in the authors' causal TAPIR demo; queries on frame 0. Tracks (T, N, 2), scores (T, N)."""
+    frames: torch.Tensor = video[None]
+    tracks: list[torch.Tensor] = []
+    scores: list[torch.Tensor] = []
+    with torch.no_grad():
+        grids = model.get_feature_grids(frames[:, 0:1], is_training=False)
+        query_features = model.get_query_features(
+            frames[:, 0:1], is_training=False, query_points=query_points[None], feature_grids=grids
+        )
+        # The authors annotate the causal context as one dict, but it is one dict per refinement iteration.
+        state = cast(
+            "list[dict[str, torch.Tensor]]",
+            model.construct_initial_causal_state(  # type: ignore[no-untyped-call]
+                query_points.shape[0], len(query_features.resolutions) - 1
+            ),
+        )
+        for index in range(frames.shape[1]):
+            frame: torch.Tensor = frames[:, index : index + 1]
+            trajectories = model.estimate_trajectories(
+                (frame.shape[-3], frame.shape[-2]),
+                is_training=False,
+                feature_grids=model.get_feature_grids(frame, is_training=False),
+                query_features=query_features,
+                query_points_in_video=None,
+                query_chunk_size=64,
+                causal_context=cast("dict[str, torch.Tensor]", state),
+                get_causal_context=True,
+            )
+            state = trajectories["causal_context"]
+            tracks.append(trajectories["tracks"][-1][0, :, 0])
+            occlusion: torch.Tensor = trajectories["occlusion"][-1][0, :, 0]
+            scores.append(visibility_probability(occlusion, trajectories["expected_dist"][-1][0, :, 0]))
+    return torch.stack(tracks).double().numpy(), torch.stack(scores).double().numpy()
+
+
+def test_tapnext_matches_the_authors_model(video_path: Path) -> None:
+    from tapnet.graphs.tapnext import TapNextNetwork
+    from tapnet.tapnext import tapnext_torch
+
+    video: VideoFrames = sample_video(video_path, MODEL_SIZE, FRAME_COUNT)
+    checkpoint: Path = hub_file("bootstapnext.pth")
+    frame_indices: list[int] = [0] * len(POINTS) + [LATE_FRAME] * len(LATE_POINTS)
+    model = tapnext_torch.TAPNext(image_size=MODEL_SIZE)  # type: ignore[no-untyped-call]
+    model.load_state_dict(TapNextNetwork.from_checkpoint(checkpoint).state_dict())
+    model.eval()
+    frames: torch.Tensor = model_frames(video)
+    query_points: torch.Tensor = model_queries(frame_indices, POINTS + LATE_POINTS)
+    expected_tracks: list[FloatArray] = []
+    expected_visible: list[FloatArray] = []
+    state: object = None
+    with torch.no_grad():
+        for index in range(FRAME_COUNT):
+            frame: torch.Tensor = frames[None, index : index + 1]
+            outputs: tuple[torch.Tensor, torch.Tensor, torch.Tensor, object] = (
+                model(video=frame, query_points=query_points[None])
+                if state is None
+                else model(video=frame, state=state)
+            )
+            tracks, _, visible_logits, state = outputs
+            expected_tracks.append(tracks[0, 0].flip(-1).double().numpy() - 0.5)
+            expected_visible.append((visible_logits[0, 0, :, 0] > 0).numpy())
+    del model
+    gc.collect()
+
+    tracker = PointTrackerSettings(backend=TrackerBackend.TAPNEXT, weights_path=str(checkpoint)).build()
+    session = tracker.start_session(video)
+    session.add_points(0, CoordinatesPointQuery.from_coordinates(POINTS))
+    session.add_points(LATE_FRAME, CoordinatesPointQuery.from_coordinates(LATE_POINTS))
+    result: PointTracks = session.track(TrackingDirection.FORWARD)
+
+    is_tracked = np.arange(FRAME_COUNT)[:, None] >= np.array(frame_indices)[None, :]
+    np.testing.assert_allclose(
+        result.coordinates[is_tracked], np.stack(expected_tracks)[is_tracked], atol=TOLERANCE_PIXELS
+    )
+    np.testing.assert_array_equal(result.is_visible[is_tracked], np.stack(expected_visible)[is_tracked])
+    assert bool(np.isnan(result.coordinates[~is_tracked]).all())
