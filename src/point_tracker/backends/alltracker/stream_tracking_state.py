@@ -1,7 +1,7 @@
 import numpy as np
 import torch
+from array_type import Float64Array, UInt8Array
 
-from ...array_types import FloatArray, UInt8Array
 from ...frames import VideoFrames
 from ...image_size import ImageSize
 from ...resizing import AllTrackerModelFrame
@@ -46,7 +46,7 @@ class AllTrackerStreamTrackingState(StreamTrackingState):
         self._frame_count: int = 0
         self._settled_count: int = 0
 
-    def push(self, frame: UInt8Array, new_coordinates: FloatArray) -> TrackEstimate:
+    def push(self, frame: UInt8Array, new_coordinates: Float64Array) -> TrackEstimate:
         """
         Encode the next frame, start a run for its points and refine the windows it completes.
 
@@ -54,7 +54,7 @@ class AllTrackerStreamTrackingState(StreamTrackingState):
         ----------
         frame : UInt8Array
             RGB values, shape (H, W, 3).
-        new_coordinates : FloatArray
+        new_coordinates : Float64Array
             ``(x, y)`` frame coordinates of the points queried on this frame, shape (M, 2).
 
         Returns
@@ -107,10 +107,10 @@ class AllTrackerStreamTrackingState(StreamTrackingState):
         model_frame: AllTrackerModelFrame | None = self._model_frame
         if model_frame is None:
             raise RuntimeError("a frame settled before the first frame.")
-        coordinates: list[FloatArray] = []
-        scores: list[FloatArray] = []
+        coordinates: list[Float64Array] = []
+        scores: list[Float64Array] = []
         for frame in range(start, self._settled_count):
-            taken: list[tuple[FloatArray, FloatArray]] = [slot.take(frame) for slot in self._slots]
+            taken: list[tuple[Float64Array, Float64Array]] = [slot.take(frame) for slot in self._slots]
             coordinates.append(np.concatenate([values[0] for values in taken]))
             scores.append(np.concatenate([values[1] for values in taken]))
         return TrackEstimate(

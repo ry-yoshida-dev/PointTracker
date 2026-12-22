@@ -2,8 +2,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 import numpy as np
-
-from ...array_types import FloatArray
+from array_type import Float64Array
 
 
 @dataclass(frozen=True)
@@ -24,7 +23,7 @@ class SupportGrid:
 
     size: int
 
-    def points(self, model_height: int, model_width: int) -> FloatArray:
+    def points(self, model_height: int, model_width: int) -> Float64Array:
         """
         Compute the grid in model pixel coordinates.
 
@@ -37,7 +36,7 @@ class SupportGrid:
 
         Returns
         -------
-        FloatArray
+        Float64Array
             ``(x, y)`` model coordinates, shape (size * size, 2).
         """
         if self.size == 0:
@@ -45,7 +44,7 @@ class SupportGrid:
         if self.size == 1:
             return np.array([[model_width / 2.0, model_height / 2.0]])
         margin: float = model_width * self.MARGIN_FRACTION
-        xs: FloatArray = np.linspace(margin, model_width - margin, self.size)
-        ys: FloatArray = np.linspace(margin, model_height - margin, self.size)
+        xs: Float64Array = np.linspace(margin, model_width - margin, self.size)
+        ys: Float64Array = np.linspace(margin, model_height - margin, self.size)
         grid_x, grid_y = np.meshgrid(xs, ys, indexing="xy")
         return np.stack([grid_x.ravel(), grid_y.ravel()], axis=1)

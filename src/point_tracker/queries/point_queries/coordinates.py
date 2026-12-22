@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import Float64Array
 from geometry import Points2D
 
-from ...array_types import FloatArray
 from ...image_size import ImageSize
 from ..point_query import PointQuery
 
@@ -47,7 +47,7 @@ class CoordinatesPointQuery(PointQuery):
         """
         return cls(points=Points2D(value=np.asarray(coordinates, dtype=np.float64).reshape(-1, 2)))
 
-    def resolve(self, image_size: ImageSize) -> FloatArray:
+    def resolve(self, image_size: ImageSize) -> Float64Array:
         """
         Return the coordinates after checking that they lie on the frame.
 
@@ -58,7 +58,7 @@ class CoordinatesPointQuery(PointQuery):
 
         Returns
         -------
-        FloatArray
+        Float64Array
             Copy of the coordinates, shape (N, 2).
 
         Raises
@@ -66,8 +66,8 @@ class CoordinatesPointQuery(PointQuery):
         ValueError
             If a point lies outside ``[0, width - 1] x [0, height - 1]``.
         """
-        coordinates: FloatArray = np.array(self.points.value, dtype=np.float64)
-        upper: FloatArray = np.array([image_size.width - 1, image_size.height - 1], dtype=np.float64)
+        coordinates: Float64Array = np.array(self.points.value, dtype=np.float64)
+        upper: Float64Array = np.array([image_size.width - 1, image_size.height - 1], dtype=np.float64)
         if bool(((coordinates < 0.0) | (coordinates > upper)).any()):
             raise ValueError(
                 f"points must lie in [0, {image_size.width - 1}] x [0, {image_size.height - 1}]. "

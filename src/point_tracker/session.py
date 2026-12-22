@@ -1,6 +1,6 @@
 import numpy as np
+from array_type import BoolArray, Float64Array, Int64Array
 
-from .array_types import BoolArray, FloatArray, IntArray
 from .backends import VideoTrackingModel
 from .frames import VideoFrames
 from .image_size import ImageSize
@@ -75,18 +75,18 @@ class TrackingSession:
         return self._frames.image_size
 
     @property
-    def point_ids(self) -> IntArray:
+    def point_ids(self) -> Int64Array:
         """
         Identifiers of the points, in the order they were added.
 
         Returns
         -------
-        IntArray
+        Int64Array
             Point identifiers, shape (N,).
         """
         return np.array(self._point_ids, dtype=np.int64)
 
-    def add_points(self, frame_index: int, query: PointQuery) -> IntArray:
+    def add_points(self, frame_index: int, query: PointQuery) -> Int64Array:
         """
         Add the points of a query on one frame.
 
@@ -99,7 +99,7 @@ class TrackingSession:
 
         Returns
         -------
-        IntArray
+        Int64Array
             Identifiers given to the new points, in the order of the query; empty if it selects none.
 
         Raises
@@ -109,20 +109,20 @@ class TrackingSession:
         """
         if not 0 <= frame_index < self.frame_count:
             raise ValueError(f"frame_index must be in [0, {self.frame_count}). got {frame_index}")
-        coordinates: FloatArray = query.resolve(self.image_size)
-        new_ids: IntArray = np.arange(self._next_point_id, self._next_point_id + len(coordinates), dtype=np.int64)
+        coordinates: Float64Array = query.resolve(self.image_size)
+        new_ids: Int64Array = np.arange(self._next_point_id, self._next_point_id + len(coordinates), dtype=np.int64)
         self._next_point_id += len(coordinates)
         self._point_ids.extend(int(point_id) for point_id in new_ids)
         self._queries.append(QueryPoints.on_frame(frame_index, coordinates))
         return new_ids
 
-    def remove_points(self, point_ids: IntArray) -> None:
+    def remove_points(self, point_ids: Int64Array) -> None:
         """
         Stop tracking some points.
 
         Parameters
         ----------
-        point_ids : IntArray
+        point_ids : Int64Array
             Identifiers of the points to remove.
 
         Raises
@@ -130,7 +130,7 @@ class TrackingSession:
         KeyError
             If an identifier is not in the session.
         """
-        missing: IntArray = np.setdiff1d(point_ids, self.point_ids)
+        missing: Int64Array = np.setdiff1d(point_ids, self.point_ids)
         if len(missing):
             raise KeyError(f"points {missing.tolist()} are not in the session.")
         is_kept: BoolArray = ~np.isin(self.point_ids, point_ids)
@@ -165,8 +165,8 @@ class TrackingSession:
             if len(queries)
             else TrackEstimate.untracked(0, self.frame_count, 0)
         )
-        coordinates: FloatArray = estimate.coordinates.astype(np.float64, copy=True)
-        scores: FloatArray = estimate.visibility_scores.astype(np.float64, copy=True)
+        coordinates: Float64Array = estimate.coordinates.astype(np.float64, copy=True)
+        scores: Float64Array = estimate.visibility_scores.astype(np.float64, copy=True)
         if direction is TrackingDirection.FORWARD:
             is_before: BoolArray = np.arange(self.frame_count, dtype=np.int64)[:, None] < queries.frame_indices[None, :]
             coordinates[is_before] = np.nan

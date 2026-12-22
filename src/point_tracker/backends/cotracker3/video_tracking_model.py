@@ -2,8 +2,8 @@ from typing import ClassVar
 
 import numpy as np
 import torch
+from array_type import Float64Array, Int64Array
 
-from ...array_types import FloatArray, IntArray
 from ...frames import VideoFrames
 from ...image_size import ImageSize
 from ...options import TrackingDirection
@@ -50,7 +50,7 @@ class CoTracker3VideoTrackingModel(VideoTrackingModel):
         """
         self._graphs: CoTracker3GraphRuntimes = graphs
         self._model_size: ImageSize = configuration.model_size
-        self._support_points: FloatArray = SupportGrid(support_grid_size).points(
+        self._support_points: Float64Array = SupportGrid(support_grid_size).points(
             configuration.model_height, configuration.model_width
         )
         self._frame_batch_size: int = frame_batch_size
@@ -89,10 +89,10 @@ class CoTracker3VideoTrackingModel(VideoTrackingModel):
             image_size=frames.image_size, model_size=self._model_size
         )
         point_count: int = len(queries)
-        query_frames: IntArray = np.concatenate(
+        query_frames: Int64Array = np.concatenate(
             [queries.frame_indices, np.zeros((len(self._support_points),), dtype=np.int64)]
         )
-        model_coordinates: FloatArray = np.concatenate(
+        model_coordinates: Float64Array = np.concatenate(
             [model_frame.to_model(queries.coordinates), self._support_points]
         )
         feature_maps: torch.Tensor = self._graphs.encode(model_frame.prepare(frames), self._frame_batch_size)
@@ -107,9 +107,9 @@ class CoTracker3VideoTrackingModel(VideoTrackingModel):
             torch.zeros(frame_count, track_count),
             torch.zeros(frame_count, track_count),
         )
-        coordinates: FloatArray = model_frame.to_frame(refined[:, :point_count].double().numpy())
-        scores: FloatArray = torch.sigmoid(visibility_logits[:, :point_count]).double().numpy()
-        columns: IntArray = np.arange(point_count, dtype=np.int64)
+        coordinates: Float64Array = model_frame.to_frame(refined[:, :point_count].double().numpy())
+        scores: Float64Array = torch.sigmoid(visibility_logits[:, :point_count]).double().numpy()
+        columns: Int64Array = np.arange(point_count, dtype=np.int64)
         coordinates[queries.frame_indices, columns] = queries.coordinates
         scores[queries.frame_indices, columns] = 1.0
         return TrackEstimate(first_frame_index=0, coordinates=coordinates, visibility_scores=scores)

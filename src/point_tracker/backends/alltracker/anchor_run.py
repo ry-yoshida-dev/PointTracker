@@ -1,7 +1,7 @@
 import torch
 import torch.nn.functional as functional
+from array_type import Float64Array
 
-from ...array_types import FloatArray
 from ...frames import FrameWindow
 from ...result import TrackEstimate
 from .configuration import AllTrackerConfiguration
@@ -24,7 +24,7 @@ class AnchorRun:
         graphs: AllTrackerGraphRuntimes,
         configuration: AllTrackerConfiguration,
         anchor_feature_map: torch.Tensor,
-        points: FloatArray,
+        points: Float64Array,
     ) -> None:
         """
         Start a run on its anchor frame.
@@ -37,7 +37,7 @@ class AnchorRun:
             Configuration of the checkpoint.
         anchor_feature_map : torch.Tensor
             Feature map of the anchor frame, shape (C, h, w); push it as the first frame too.
-        points : FloatArray
+        points : Float64Array
             ``(x, y)`` padded model coordinates of the points on the anchor frame, shape (M, 2).
         """
         self._graphs: AllTrackerGraphRuntimes = graphs
@@ -46,7 +46,7 @@ class AnchorRun:
             configuration.window_frame_count, configuration.window_step
         )
         self._anchor: torch.Tensor = anchor_feature_map
-        self._points: FloatArray = points
+        self._points: Float64Array = points
         self._previous: RefinedWindow | None = None
         self._produced: int = 0
 
@@ -145,6 +145,6 @@ class AnchorRun:
             [flows, refined.visibilities[rows, None], refined.confidences[rows, None]], dim=1
         )
         values: torch.Tensor = functional.grid_sample(maps, grid, mode="bilinear", align_corners=True)[:, :, 0]
-        coordinates: FloatArray = (values[:, :2].transpose(1, 2) + points[None]).double().numpy()
-        scores: FloatArray = (values[:, 2] * values[:, 3]).clamp(0.0, 1.0).double().numpy()
+        coordinates: Float64Array = (values[:, :2].transpose(1, 2) + points[None]).double().numpy()
+        scores: Float64Array = (values[:, 2] * values[:, 3]).clamp(0.0, 1.0).double().numpy()
         return TrackEstimate(first_frame_index=first_frame, coordinates=coordinates, visibility_scores=scores)

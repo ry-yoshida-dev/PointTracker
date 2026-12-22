@@ -3,8 +3,8 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 import torch.nn.functional as functional
+from array_type import Float64Array
 
-from ...array_types import FloatArray
 from ...frames import VideoFrames
 from ...image_size import ImageSize
 from ..model_frame import ModelFrame
@@ -53,40 +53,40 @@ class TapnetModelFrame(ModelFrame):
             pixels = functional.interpolate(pixels, size=size, mode="bilinear", align_corners=False, antialias=True)
         return pixels / 255.0 * 2.0 - 1.0
 
-    def to_model(self, coordinates: FloatArray) -> FloatArray:
+    def to_model(self, coordinates: Float64Array) -> Float64Array:
         """
         Map frame pixel coordinates to model coordinates.
 
         Parameters
         ----------
-        coordinates : FloatArray
+        coordinates : Float64Array
             ``(x, y)`` frame coordinates, shape (..., 2).
 
         Returns
         -------
-        FloatArray
+        Float64Array
             ``(x, y)`` model coordinates, same shape.
         """
         return (coordinates + 0.5) * self._scale
 
-    def to_frame(self, coordinates: FloatArray) -> FloatArray:
+    def to_frame(self, coordinates: Float64Array) -> Float64Array:
         """
         Map model coordinates to frame pixel coordinates.
 
         Parameters
         ----------
-        coordinates : FloatArray
+        coordinates : Float64Array
             ``(x, y)`` model coordinates, shape (..., 2).
 
         Returns
         -------
-        FloatArray
+        Float64Array
             ``(x, y)`` frame coordinates, same shape.
         """
         return coordinates / self._scale - 0.5
 
     @property
-    def _scale(self) -> FloatArray:
+    def _scale(self) -> Float64Array:
         return np.array(
             [
                 self.coordinate_size.width / self.image_size.width,

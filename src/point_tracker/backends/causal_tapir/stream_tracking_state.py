@@ -1,8 +1,8 @@
 from typing import ClassVar
 
 import torch
+from array_type import Float64Array, UInt8Array
 
-from ...array_types import FloatArray, UInt8Array
 from ...frames import VideoFrames
 from ...image_size import ImageSize
 from ...resizing import TapnetModelFrame
@@ -50,7 +50,7 @@ class CausalTapirStreamTrackingState(StreamTrackingState):
         self._history: CausalHistory | None = None
         self._frame_count: int = 0
 
-    def push(self, frame: UInt8Array, new_coordinates: FloatArray) -> TrackEstimate:
+    def push(self, frame: UInt8Array, new_coordinates: Float64Array) -> TrackEstimate:
         """
         Add the points queried on the next frame and track every point on it.
 
@@ -58,7 +58,7 @@ class CausalTapirStreamTrackingState(StreamTrackingState):
         ----------
         frame : UInt8Array
             RGB values, shape (H, W, 3).
-        new_coordinates : FloatArray
+        new_coordinates : Float64Array
             ``(x, y)`` frame coordinates of the points queried on this frame, shape (M, 2).
 
         Returns
@@ -76,7 +76,7 @@ class CausalTapirStreamTrackingState(StreamTrackingState):
         model_frame: TapnetModelFrame = self._model_frame
         model_input: torch.Tensor = model_frame.prepare(VideoFrames(pixels=frame[None]))[0]
         if len(new_coordinates):
-            model_coordinates: FloatArray = model_frame.to_model(new_coordinates)
+            model_coordinates: Float64Array = model_frame.to_model(new_coordinates)
             points: torch.Tensor = torch.from_numpy(model_coordinates[:, ::-1].copy()).float()
             started: list[CausalHistory] = [
                 self._graphs.start(self._configuration, model_input, points[start : start + self._point_batch_size])
@@ -93,8 +93,8 @@ class CausalTapirStreamTrackingState(StreamTrackingState):
             for start in range(0, history.point_count, self._point_batch_size)
         ]
         self._history = CausalHistory.concatenate([chunk[1] for chunk in chunks])
-        tracks: FloatArray = torch.cat([chunk[0].tracks for chunk in chunks]).transpose(0, 1).double().numpy()
-        scores: FloatArray = (
+        tracks: Float64Array = torch.cat([chunk[0].tracks for chunk in chunks]).transpose(0, 1).double().numpy()
+        scores: Float64Array = (
             torch.cat([chunk[0].visibility_scores for chunk in chunks]).transpose(0, 1).double().numpy()
         )
         return TrackEstimate(

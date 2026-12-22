@@ -2,8 +2,8 @@ from collections.abc import Sequence
 
 import numpy as np
 import torch
+from array_type import BoolArray, Float64Array, Int64Array
 
-from ...array_types import BoolArray, FloatArray, IntArray
 from ...frames import VideoFrames
 from ...options import TrackingDirection
 from ...queries import QueryPoints
@@ -87,7 +87,7 @@ class TapNextVideoTrackingModel(VideoTrackingModel):
         is_late: BoolArray = queries.frame_indices > 0
         if direction is TrackingDirection.FORWARD or not bool(is_late.any()):
             return estimate
-        columns: IntArray = np.flatnonzero(is_late).astype(np.int64)
+        columns: Int64Array = np.flatnonzero(is_late).astype(np.int64)
         late: QueryPoints = queries.take(columns)
         backward: TrackEstimate = self._run(model_frame, model_frames[::-1], late.reversed(frame_count))
         return estimate.with_backward(backward, columns, late.frame_indices)
@@ -96,7 +96,7 @@ class TapNextVideoTrackingModel(VideoTrackingModel):
         self, model_frame: TapnetModelFrame, model_frames: Sequence[torch.Tensor], queries: QueryPoints
     ) -> TrackEstimate:
         recurrence: Recurrence = Recurrence(self._graphs, self._configuration, self._is_certainty_weighted)
-        points: FloatArray = model_frame.to_model(queries.coordinates)[:, ::-1]
+        points: Float64Array = model_frame.to_model(queries.coordinates)[:, ::-1]
         recurrence.add(torch.from_numpy(np.column_stack([queries.frame_indices, points])).float())
         coordinates, scores = recurrence.run(model_frames)
         return TrackEstimate(

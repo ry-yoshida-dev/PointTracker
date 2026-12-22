@@ -1,6 +1,6 @@
+from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
 from inference_engine import Device, OnnxExecutionProvider, Precision, RuntimeKind, TritonModelConfig, TritonProtocol
 
-from .array_types import BoolArray, FloatArray, IntArray, UInt8Array
 from .backends import StreamTrackingModel, StreamTrackingState, VideoTrackingModel
 from .frames import FrameInput, VideoFrames
 from .image_size import ImageSize
@@ -27,12 +27,12 @@ __all__ = [
     "CoordinatesPointQuery",
     "DensePointQuery",
     "Device",
-    "FloatArray",
+    "Float64Array",
     "FrameInput",
     "GridLayout",
     "GridPointQuery",
     "ImageSize",
-    "IntArray",
+    "Int64Array",
     "MaskPointQuery",
     "OnnxExecutionProvider",
     "PointFrame",

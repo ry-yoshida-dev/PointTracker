@@ -1,7 +1,7 @@
 import numpy as np
 import torch
+from array_type import BoolArray, Float64Array
 
-from ...array_types import BoolArray, FloatArray
 from ...frames import VideoFrames
 from ...image_size import ImageSize
 from ...options import TrackingDirection
@@ -85,10 +85,10 @@ class AllTrackerVideoTrackingModel(VideoTrackingModel):
             return estimate
         model_frame: AllTrackerModelFrame = AllTrackerModelFrame.for_frames(frames.image_size, self._model_size)
         feature_maps: torch.Tensor = self._graphs.encode(model_frame.prepare(frames), self._frame_batch_size)
-        model_coordinates: FloatArray = model_frame.to_model(queries.coordinates)
+        model_coordinates: Float64Array = model_frame.to_model(queries.coordinates)
         for query_frame in np.unique(queries.frame_indices).tolist():
             columns: BoolArray = queries.frame_indices == query_frame
-            points: FloatArray = model_coordinates[columns]
+            points: Float64Array = model_coordinates[columns]
             forward: TrackEstimate = self._run(feature_maps[query_frame:], points)
             estimate.coordinates[query_frame:, columns] = model_frame.to_frame(forward.coordinates)
             estimate.visibility_scores[query_frame:, columns] = forward.visibility_scores
@@ -98,7 +98,7 @@ class AllTrackerVideoTrackingModel(VideoTrackingModel):
                 estimate.visibility_scores[:query_frame, columns] = backward.visibility_scores[:0:-1]
         return estimate
 
-    def _run(self, feature_maps: torch.Tensor, points: FloatArray) -> TrackEstimate:
+    def _run(self, feature_maps: torch.Tensor, points: Float64Array) -> TrackEstimate:
         run: AnchorRun = AnchorRun(self._graphs, self._configuration, feature_maps[0], points)
         estimates: list[TrackEstimate] = [run.push(feature_map) for feature_map in feature_maps]
         estimates.append(run.finish())

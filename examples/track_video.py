@@ -20,6 +20,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from array_type import UInt8Array
 from image_container import ChannelOrder, ImageContainer, ImageContainerType
 
 from point_tracker import (
@@ -35,7 +36,6 @@ from point_tracker import (
     TrackerBackend,
     TrackingParameters,
     TrackRenderer,
-    UInt8Array,
 )
 
 COORDINATE_SEPARATOR: str = ","

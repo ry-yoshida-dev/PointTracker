@@ -4,8 +4,8 @@ from typing import TYPE_CHECKING, ClassVar
 import numpy as np
 import torch
 import torch.nn.functional as functional
+from array_type import Float64Array
 
-from ...array_types import FloatArray
 from ...frames import VideoFrames
 from ...image_size import ImageSize
 from ..model_frame import ModelFrame
@@ -87,46 +87,46 @@ class AllTrackerModelFrame(ModelFrame):
             pixels = functional.interpolate(pixels, size=size, mode="bilinear", align_corners=False)
         return self.padding.pad(pixels)
 
-    def to_model(self, coordinates: FloatArray) -> FloatArray:
+    def to_model(self, coordinates: Float64Array) -> Float64Array:
         """
         Map frame pixel coordinates to padded model coordinates.
 
         Parameters
         ----------
-        coordinates : FloatArray
+        coordinates : Float64Array
             ``(x, y)`` frame coordinates, shape (..., 2).
 
         Returns
         -------
-        FloatArray
+        Float64Array
             ``(x, y)`` coordinates on the padded model frame, same shape.
         """
         return (coordinates + 0.5) * self._scale - 0.5 + self._offset
 
-    def to_frame(self, coordinates: FloatArray) -> FloatArray:
+    def to_frame(self, coordinates: Float64Array) -> Float64Array:
         """
         Map padded model coordinates to frame pixel coordinates.
 
         Parameters
         ----------
-        coordinates : FloatArray
+        coordinates : Float64Array
             ``(x, y)`` coordinates on the padded model frame, shape (..., 2).
 
         Returns
         -------
-        FloatArray
+        Float64Array
             ``(x, y)`` frame coordinates, same shape.
         """
         return (coordinates - self._offset + 0.5) / self._scale - 0.5
 
     @property
-    def _scale(self) -> FloatArray:
+    def _scale(self) -> Float64Array:
         return np.array(
             [self.model_size.width / self.image_size.width, self.model_size.height / self.image_size.height]
         )
 
     @property
-    def _offset(self) -> FloatArray:
+    def _offset(self) -> Float64Array:
         return np.array([float(self.padding.left), float(self.padding.top)])
 
     @classmethod

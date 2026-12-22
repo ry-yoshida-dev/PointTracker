@@ -1,8 +1,7 @@
 from dataclasses import dataclass
 
 import numpy as np
-
-from ..array_types import FloatArray, IntArray
+from array_type import Float64Array, Int64Array
 
 
 @dataclass(frozen=True, eq=False)
@@ -12,9 +11,9 @@ class QueryPoints:
 
     Attributes
     ----------
-    frame_indices : IntArray
+    frame_indices : Int64Array
         Frame of each point, shape (N,).
-    coordinates : FloatArray
+    coordinates : Float64Array
         ``(x, y)`` pixel coordinates of each point on its frame, shape (N, 2).
 
     Raises
@@ -23,8 +22,8 @@ class QueryPoints:
         If the shapes disagree, a frame index is negative or a coordinate is not finite.
     """
 
-    frame_indices: IntArray
-    coordinates: FloatArray
+    frame_indices: Int64Array
+    coordinates: Float64Array
 
     def __post_init__(self) -> None:
         point_count: int = int(self.frame_indices.shape[0]) if self.frame_indices.ndim == 1 else -1
@@ -39,7 +38,7 @@ class QueryPoints:
             raise ValueError("coordinates must be finite.")
 
     @classmethod
-    def on_frame(cls, frame_index: int, coordinates: FloatArray) -> "QueryPoints":
+    def on_frame(cls, frame_index: int, coordinates: Float64Array) -> "QueryPoints":
         """
         Build the queries of points all on one frame.
 
@@ -47,7 +46,7 @@ class QueryPoints:
         ----------
         frame_index : int
             Frame of every point.
-        coordinates : FloatArray
+        coordinates : Float64Array
             ``(x, y)`` pixel coordinates, shape (N, 2).
 
         Returns
@@ -71,13 +70,13 @@ class QueryPoints:
         """
         return int(self.frame_indices.shape[0])
 
-    def take(self, indices: IntArray) -> "QueryPoints":
+    def take(self, indices: Int64Array) -> "QueryPoints":
         """
         Keep some points.
 
         Parameters
         ----------
-        indices : IntArray
+        indices : Int64Array
             Positions of the points to keep, in the order to keep them.
 
         Returns

@@ -1,8 +1,8 @@
 from dataclasses import dataclass, field
 
 import numpy as np
+from array_type import Float64Array
 
-from ...array_types import FloatArray
 from .anchor_run import AnchorRun
 
 
@@ -17,16 +17,16 @@ class RunSlot:
         The run.
     anchor_frame : int
         Stream index of the run's anchor frame.
-    coordinates : dict[int, FloatArray]
+    coordinates : dict[int, Float64Array]
         Settled ``(x, y)`` padded model coordinates of the run's points, shape (M, 2), by stream frame.
-    scores : dict[int, FloatArray]
+    scores : dict[int, Float64Array]
         Settled visibility scores of the run's points, shape (M,), by stream frame.
     """
 
     run: AnchorRun
     anchor_frame: int
-    coordinates: dict[int, FloatArray] = field(default_factory=lambda: dict[int, FloatArray]())
-    scores: dict[int, FloatArray] = field(default_factory=lambda: dict[int, FloatArray]())
+    coordinates: dict[int, Float64Array] = field(default_factory=lambda: dict[int, Float64Array]())
+    scores: dict[int, Float64Array] = field(default_factory=lambda: dict[int, Float64Array]())
 
     @property
     def settled_until(self) -> int:
@@ -40,7 +40,7 @@ class RunSlot:
         """
         return self.anchor_frame + self.run.settled_count
 
-    def store(self, first_frame: int, coordinates: FloatArray, scores: FloatArray) -> None:
+    def store(self, first_frame: int, coordinates: Float64Array, scores: Float64Array) -> None:
         """
         Keep estimates of the run until every run has settled their frames.
 
@@ -48,9 +48,9 @@ class RunSlot:
         ----------
         first_frame : int
             Frame of the first estimate, counted from the anchor frame.
-        coordinates : FloatArray
+        coordinates : Float64Array
             ``(x, y)`` padded model coordinates, shape (F, M, 2).
-        scores : FloatArray
+        scores : Float64Array
             Visibility scores, shape (F, M).
         """
         for offset in range(coordinates.shape[0]):
@@ -58,7 +58,7 @@ class RunSlot:
             self.coordinates[frame] = coordinates[offset]
             self.scores[frame] = scores[offset]
 
-    def take(self, frame: int) -> tuple[FloatArray, FloatArray]:
+    def take(self, frame: int) -> tuple[Float64Array, Float64Array]:
         """
         Remove the estimates of a frame.
 
@@ -69,7 +69,7 @@ class RunSlot:
 
         Returns
         -------
-        tuple[FloatArray, FloatArray]
+        tuple[Float64Array, Float64Array]
             Coordinates (M, 2) and scores (M,); untracked before the anchor frame.
         """
         if frame < self.anchor_frame:

@@ -3,8 +3,8 @@ from typing import ClassVar
 import numpy as np
 import torch
 import torch.nn.functional as functional
+from array_type import Float64Array
 
-from ...array_types import FloatArray
 from ...frames import VideoFrames
 from ...image_size import ImageSize
 from ...options import TrackingDirection
@@ -100,7 +100,7 @@ class TapirVideoTrackingModel(VideoTrackingModel):
             size: self._graphs.encode(size, self._resized(model_frames, size), self._frame_batch_size)
             for size in self._levels.distinct
         }
-        model_coordinates: FloatArray = model_frame.to_model(queries.coordinates)
+        model_coordinates: Float64Array = model_frame.to_model(queries.coordinates)
         query_points: torch.Tensor = torch.from_numpy(
             np.column_stack([queries.frame_indices, model_coordinates[:, 1], model_coordinates[:, 0]])
         ).float()
@@ -108,8 +108,8 @@ class TapirVideoTrackingModel(VideoTrackingModel):
             self._track_points(features, query_points[start : start + self._point_batch_size])
             for start in range(0, len(queries), self._point_batch_size)
         ]
-        tracks: FloatArray = torch.cat([chunk.tracks for chunk in chunks]).transpose(0, 1).double().cpu().numpy()
-        scores: FloatArray = (
+        tracks: Float64Array = torch.cat([chunk.tracks for chunk in chunks]).transpose(0, 1).double().cpu().numpy()
+        scores: Float64Array = (
             torch.cat([chunk.visibility_scores for chunk in chunks]).transpose(0, 1).double().cpu().numpy()
         )
         return TrackEstimate(

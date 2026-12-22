@@ -1,6 +1,6 @@
 import numpy as np
+from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
 
-from .array_types import BoolArray, FloatArray, IntArray, UInt8Array
 from .backends import StreamTrackingState
 from .frames import FrameInput, VideoFrames
 from .image_size import ImageSize
@@ -62,25 +62,25 @@ class TrackingStream:
         return self._image_size
 
     @property
-    def point_ids(self) -> IntArray:
+    def point_ids(self) -> Int64Array:
         """
         Identifiers of the points, in the order they were added.
 
         Returns
         -------
-        IntArray
+        Int64Array
             Point identifiers, shape (N,).
         """
         return np.array(self._point_ids, dtype=np.int64)
 
     @property
-    def query_frame_indices(self) -> IntArray:
+    def query_frame_indices(self) -> Int64Array:
         """
         Frame each point was queried on, in the order of ``point_ids``.
 
         Returns
         -------
-        IntArray
+        Int64Array
             Query frame indices, shape (N,).
         """
         return np.array(self._query_frame_indices, dtype=np.int64)
@@ -127,7 +127,7 @@ class TrackingStream:
                 f"stream frames must be {self._image_size.width}x{self._image_size.height}. "
                 + f"got {frame_size.width}x{frame_size.height}"
             )
-        coordinates: FloatArray = np.zeros((0, 2)) if query is None else query.resolve(frame_size)
+        coordinates: Float64Array = np.zeros((0, 2)) if query is None else query.resolve(frame_size)
         estimate: TrackEstimate = self._state.push(pixels, coordinates)
         self._image_size = frame_size
         first_id: int = len(self._point_ids)
@@ -161,7 +161,7 @@ class TrackingStream:
         image_size: ImageSize | None = self._image_size
         if image_size is None:
             raise RuntimeError("the model settled frames before the first frame.")
-        point_ids: IntArray = np.array(self._point_ids[: estimate.point_count], dtype=np.int64)
+        point_ids: Int64Array = np.array(self._point_ids[: estimate.point_count], dtype=np.int64)
         is_visible: BoolArray = estimate.is_visible(self._visibility_threshold)
         return tuple(
             PointFrame(

@@ -2,8 +2,8 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import BoolArray, Float64Array, Int64Array
 
-from ..array_types import BoolArray, FloatArray, IntArray
 from ..image_size import ImageSize
 from .point_frame import PointFrame
 from .point_trajectory import PointTrajectory
@@ -16,13 +16,13 @@ class PointTracks:
 
     Attributes
     ----------
-    point_ids : IntArray
+    point_ids : Int64Array
         Identifiers of the points, shape (N,).
-    query_frame_indices : IntArray
+    query_frame_indices : Int64Array
         Frame each point was queried on, shape (N,).
-    coordinates : FloatArray
+    coordinates : Float64Array
         ``(x, y)`` pixel coordinates of each point on each frame, shape (T, N, 2); NaN where a point is not tracked.
-    visibility_scores : FloatArray
+    visibility_scores : Float64Array
         Probability that each point is visible on each frame, in ``[0, 1]``, shape (T, N); 0 where it is not
         tracked.
     is_visible : BoolArray
@@ -37,10 +37,10 @@ class PointTracks:
         outside ``[0, 1]`` or a point is visible without coordinates.
     """
 
-    point_ids: IntArray
-    query_frame_indices: IntArray
-    coordinates: FloatArray
-    visibility_scores: FloatArray
+    point_ids: Int64Array
+    query_frame_indices: Int64Array
+    coordinates: Float64Array
+    visibility_scores: Float64Array
     is_visible: BoolArray
     image_size: ImageSize
 
@@ -154,7 +154,7 @@ class PointTracks:
         KeyError
             If no point has ``point_id``.
         """
-        positions: IntArray = np.flatnonzero(self.point_ids == point_id).astype(np.int64)
+        positions: Int64Array = np.flatnonzero(self.point_ids == point_id).astype(np.int64)
         if not len(positions):
             raise KeyError(f"point {point_id} is not tracked.")
         index: int = int(positions[0])
@@ -166,13 +166,13 @@ class PointTracks:
             is_visible=self.is_visible[:, index],
         )
 
-    def select(self, point_ids: IntArray) -> "PointTracks":
+    def select(self, point_ids: Int64Array) -> "PointTracks":
         """
         Keep some points.
 
         Parameters
         ----------
-        point_ids : IntArray
+        point_ids : Int64Array
             Identifiers of the points to keep, each once, in the order to keep them.
 
         Returns
@@ -192,8 +192,8 @@ class PointTracks:
         is_missing: BoolArray = ~np.isin(point_ids, self.point_ids)
         if bool(is_missing.any()):
             raise KeyError(f"every point must be tracked. missing {point_ids[is_missing].tolist()}")
-        order: IntArray = np.argsort(self.point_ids).astype(np.int64)
-        indices: IntArray = order[np.searchsorted(self.point_ids, point_ids, sorter=order)]
+        order: Int64Array = np.argsort(self.point_ids).astype(np.int64)
+        indices: Int64Array = order[np.searchsorted(self.point_ids, point_ids, sorter=order)]
         return PointTracks(
             point_ids=self.point_ids[indices],
             query_frame_indices=self.query_frame_indices[indices],
@@ -204,7 +204,7 @@ class PointTracks:
         )
 
     @classmethod
-    def from_frames(cls, frames: Sequence[PointFrame], query_frame_indices: IntArray) -> "PointTracks":
+    def from_frames(cls, frames: Sequence[PointFrame], query_frame_indices: Int64Array) -> "PointTracks":
         """
         Gather the frames of a stream into tracks.
 
@@ -215,7 +215,7 @@ class PointTracks:
         ----------
         frames : Sequence[PointFrame]
             Frames 0, 1, ... in order, e.g. every frame ``TrackingStream.push`` and ``finish`` returned.
-        query_frame_indices : IntArray
+        query_frame_indices : Int64Array
             Frame each point of the last frame was queried on, e.g. ``TrackingStream.query_frame_indices``.
 
         Returns
@@ -234,10 +234,10 @@ class PointTracks:
         frame_indices: list[int] = [frame.frame_index for frame in frames]
         if frame_indices != list(range(len(frames))):
             raise ValueError(f"frames must be numbered from 0 in order. got {frame_indices}")
-        point_ids: IntArray = frames[-1].point_ids
+        point_ids: Int64Array = frames[-1].point_ids
         point_count: int = len(point_ids)
-        coordinates: FloatArray = np.full((len(frames), point_count, 2), np.nan)
-        scores: FloatArray = np.zeros((len(frames), point_count))
+        coordinates: Float64Array = np.full((len(frames), point_count, 2), np.nan)
+        scores: Float64Array = np.zeros((len(frames), point_count))
         is_visible: BoolArray = np.zeros((len(frames), point_count), dtype=np.bool_)
         for frame in frames:
             count: int = len(frame)

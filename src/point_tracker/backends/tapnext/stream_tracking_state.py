@@ -1,7 +1,7 @@
 import numpy as np
 import torch
+from array_type import Float64Array, UInt8Array
 
-from ...array_types import FloatArray, UInt8Array
 from ...frames import VideoFrames
 from ...image_size import ImageSize
 from ...resizing import TapnetModelFrame
@@ -43,7 +43,7 @@ class TapNextStreamTrackingState(StreamTrackingState):
         self._recurrence: Recurrence = Recurrence(graphs, configuration, is_certainty_weighted)
         self._model_frame: TapnetModelFrame | None = None
 
-    def push(self, frame: UInt8Array, new_coordinates: FloatArray) -> TrackEstimate:
+    def push(self, frame: UInt8Array, new_coordinates: Float64Array) -> TrackEstimate:
         """
         Add the points queried on the next frame and track every point on it.
 
@@ -51,7 +51,7 @@ class TapNextStreamTrackingState(StreamTrackingState):
         ----------
         frame : UInt8Array
             RGB values, shape (H, W, 3).
-        new_coordinates : FloatArray
+        new_coordinates : Float64Array
             ``(x, y)`` frame coordinates of the points queried on this frame, shape (M, 2).
 
         Returns
@@ -67,7 +67,7 @@ class TapNextStreamTrackingState(StreamTrackingState):
             )
         model_frame: TapnetModelFrame = self._model_frame
         frame_index: int = self._recurrence.frame_count
-        points: FloatArray = model_frame.to_model(new_coordinates.reshape(-1, 2))[:, ::-1]
+        points: Float64Array = model_frame.to_model(new_coordinates.reshape(-1, 2))[:, ::-1]
         self._recurrence.add(
             torch.from_numpy(np.column_stack([np.full(len(points), frame_index, dtype=np.float64), points])).float()
         )

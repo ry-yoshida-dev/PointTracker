@@ -11,7 +11,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-15T01:50:36.177601Z"
+exclude-newer = "2026-12-15T02:41:40.406514Z"
 exclude-newer-span = "P7D"
 
 [[package]]
@@ -200,6 +200,14 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/a1/98/7e457a3b014976887a050561955c0b76e1e7e2d6e27b78ecef2ef80518f2/anyio-4.16.0.tar.gz", hash = "sha256:59bb03251907983d1603d27c3087ddb1e93299ea2163adcdba37899a4fb12ffb", size = 310971, upload-time = "2026-11-01T11:20:07.282Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a9/16/7757fb84c819accc7d7e9af5291b261e4abb8627ee040f99e7d35ef2457a/anyio-4.16.0-py3-none-any.whl", hash = "sha256:c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026", size = 134521, upload-time = "2026-11-01T11:20:05.59Z" },
+]
+
+[[package]]
+name = "array-type"
+version = "0.1.0"
+source = { git = "https://github.com/ry-yoshida-dev/ArrayType.git?rev=9000dfb88da405c2bff976895afdfff6a76096b4#9000dfb88da405c2bff976895afdfff6a76096b4" }
+dependencies = [
+    { name = "numpy" },
 ]
 
 [[package]]
@@ -2021,6 +2029,7 @@ name = "point-tracker"
 version = "0.0.1"
 source = { editable = "." }
 dependencies = [
+    { name = "array-type" },
     { name = "color" },
     { name = "geometry" },
     { name = "huggingface-hub" },
@@ -2061,6 +2070,7 @@ triton = [
 [package.metadata]
 requires-dist = [
     { name = "alltracker", marker = "extra == 'alltracker'", git = "https://github.com/ry-yoshida-dev/alltracker.git" },
+    { name = "array-type", git = "https://github.com/ry-yoshida-dev/ArrayType.git?rev=9000dfb88da405c2bff976895afdfff6a76096b4" },
     { name = "basedpyright", marker = "extra == 'dev'", specifier = ">=1.20" },
     { name = "color", git = "https://github.com/ry-yoshida-dev/Color.git" },
     { name = "cotracker", marker = "extra == 'cotracker'", git = "https://github.com/ry-yoshida-dev/co-tracker.git" },
@@ -2071,7 +2081,7 @@ requires-dist = [
     { name = "inference-engine", extras = ["onnx"], marker = "extra == 'onnx'", git = "https://github.com/ry-yoshida-dev/InferenceEngine.git" },
     { name = "inference-engine", extras = ["triton"], marker = "extra == 'triton'", git = "https://github.com/ry-yoshida-dev/InferenceEngine.git" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.13" },
-    { name = "numpy", specifier = ">=1.26" },
+    { name = "numpy", specifier = ">=2.2" },
     { name = "opencv-contrib-python", specifier = ">=4.9" },
     { name = "pillow", specifier = ">=10.0" },
     { name = "point-tracker", extras = ["onnx", "triton"], marker = "extra == 'dev'" },

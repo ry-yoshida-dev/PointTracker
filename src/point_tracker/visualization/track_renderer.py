@@ -2,10 +2,10 @@ from dataclasses import dataclass, field
 
 import cv2
 import numpy as np
+from array_type import BoolArray, Float64Array, UInt8Array
 from color import ID2IntColor
 from numpy.typing import NDArray
 
-from ..array_types import BoolArray, FloatArray, UInt8Array
 from ..frames import FrameInput, VideoFrames
 from ..result import PointTracks
 
@@ -103,9 +103,9 @@ class TrackRenderer:
         return (int(red), int(green), int(blue))
 
     def _draw_trail(
-        self, canvas: UInt8Array, coordinates: FloatArray, is_visible: BoolArray, color: tuple[int, int, int]
+        self, canvas: UInt8Array, coordinates: Float64Array, is_visible: BoolArray, color: tuple[int, int, int]
     ) -> None:
-        visible: FloatArray = coordinates[is_visible]
+        visible: Float64Array = coordinates[is_visible]
         if len(visible) < 2:
             return
         polyline: NDArray[np.int32] = np.rint(visible).astype(np.int32).reshape(-1, 1, 2)
@@ -114,7 +114,7 @@ class TrackRenderer:
         )
 
     def _draw_marker(
-        self, canvas: UInt8Array, coordinates: FloatArray, is_visible: bool, color: tuple[int, int, int]
+        self, canvas: UInt8Array, coordinates: Float64Array, is_visible: bool, color: tuple[int, int, int]
     ) -> None:
         if bool(np.isnan(coordinates).any()) or not (is_visible or self.is_occluded_drawn):
             return

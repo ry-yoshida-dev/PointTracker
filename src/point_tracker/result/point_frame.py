@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import BoolArray, Float64Array, Int64Array
 from geometry import Points2D
 
-from ..array_types import BoolArray, FloatArray, IntArray
 from ..image_size import ImageSize
 
 
@@ -16,12 +16,12 @@ class PointFrame:
     ----------
     frame_index : int
         Index of the frame in the video or stream.
-    point_ids : IntArray
+    point_ids : Int64Array
         Identifiers of the points, shape (N,).
-    coordinates : FloatArray
+    coordinates : Float64Array
         ``(x, y)`` pixel coordinates of each point, shape (N, 2); NaN where a point is not tracked on the frame
         (before its query frame when tracking forward only).
-    visibility_scores : FloatArray
+    visibility_scores : Float64Array
         Probability that each point is visible, in ``[0, 1]``, shape (N,); 0 where it is not tracked.
     is_visible : BoolArray
         Whether each point is visible: its score reaches the visibility threshold of the tracker, shape (N,).
@@ -35,9 +35,9 @@ class PointFrame:
     """
 
     frame_index: int
-    point_ids: IntArray
-    coordinates: FloatArray
-    visibility_scores: FloatArray
+    point_ids: Int64Array
+    coordinates: Float64Array
+    visibility_scores: Float64Array
     is_visible: BoolArray
     image_size: ImageSize
 

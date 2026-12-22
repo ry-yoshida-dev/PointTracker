@@ -1,9 +1,8 @@
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import BoolArray, Float64Array
 from geometry import Points2D
-
-from ..array_types import BoolArray, FloatArray
 
 
 @dataclass(frozen=True, eq=False)
@@ -17,9 +16,9 @@ class PointTrajectory:
         Identifier of the point.
     query_frame_index : int
         Frame the point was queried on.
-    coordinates : FloatArray
+    coordinates : Float64Array
         ``(x, y)`` pixel coordinates on each frame, shape (T, 2); NaN where the point is not tracked.
-    visibility_scores : FloatArray
+    visibility_scores : Float64Array
         Probability that the point is visible on each frame, shape (T,).
     is_visible : BoolArray
         Whether the point is visible on each frame, shape (T,).
@@ -32,8 +31,8 @@ class PointTrajectory:
 
     point_id: int
     query_frame_index: int
-    coordinates: FloatArray
-    visibility_scores: FloatArray
+    coordinates: Float64Array
+    visibility_scores: Float64Array
     is_visible: BoolArray
 
     def __post_init__(self) -> None:

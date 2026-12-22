@@ -3,8 +3,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
-
-from ..array_types import BoolArray, FloatArray, IntArray
+from array_type import BoolArray, Float64Array, Int64Array
 
 
 @dataclass(frozen=True, eq=False)
@@ -16,9 +15,9 @@ class TrackEstimate:
     ----------
     first_frame_index : int
         Index of the first frame in the video or stream.
-    coordinates : FloatArray
+    coordinates : Float64Array
         ``(x, y)`` pixel coordinates of each point on each frame, shape (F, N, 2); NaN where a point is not tracked.
-    visibility_scores : FloatArray
+    visibility_scores : Float64Array
         Probability that each point is visible on each frame, in ``[0, 1]``, shape (F, N); 0 where it is not
         tracked.
 
@@ -29,8 +28,8 @@ class TrackEstimate:
     """
 
     first_frame_index: int
-    coordinates: FloatArray
-    visibility_scores: FloatArray
+    coordinates: Float64Array
+    visibility_scores: Float64Array
 
     def __post_init__(self) -> None:
         if self.first_frame_index < 0:
@@ -162,7 +161,7 @@ class TrackEstimate:
         return (self.visibility_scores >= visibility_threshold) & ~np.isnan(self.coordinates).any(axis=2)
 
     def with_backward(
-        self, backward: "TrackEstimate", columns: IntArray, query_frame_indices: IntArray
+        self, backward: "TrackEstimate", columns: Int64Array, query_frame_indices: Int64Array
     ) -> "TrackEstimate":
         """
         Take the frames before the query frames of some points from a run over the reversed video.
@@ -171,9 +170,9 @@ class TrackEstimate:
         ----------
         backward : TrackEstimate
             Estimate of the points of ``columns`` over the reversed frames of this estimate, shape (F, M).
-        columns : IntArray
+        columns : Int64Array
             Point of this estimate each point of ``backward`` is, shape (M,).
-        query_frame_indices : IntArray
+        query_frame_indices : Int64Array
             Query frame of each point of ``columns``, counted in this estimate, shape (M,).
 
         Returns
@@ -196,8 +195,8 @@ class TrackEstimate:
                 + f"{backward.frame_count} frames of {backward.point_count} points"
             )
         is_before: BoolArray = np.arange(self.frame_count)[:, None] < query_frame_indices[None, :]
-        coordinates: FloatArray = self.coordinates.copy()
-        scores: FloatArray = self.visibility_scores.copy()
+        coordinates: Float64Array = self.coordinates.copy()
+        scores: Float64Array = self.visibility_scores.copy()
         coordinates[:, columns] = np.where(is_before[..., None], backward.coordinates[::-1], coordinates[:, columns])
         scores[:, columns] = np.where(is_before, backward.visibility_scores[::-1], scores[:, columns])
         return TrackEstimate(

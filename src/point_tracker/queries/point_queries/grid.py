@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import BoolArray, Float64Array
 from geometry import Box2D, Box2DFormat
 
-from ...array_types import BoolArray, FloatArray
 from ...image_size import ImageSize
 from ..grid_layout import GridLayout
 from ..point_query import PointQuery
@@ -46,7 +46,7 @@ class GridPointQuery(PointQuery):
         """
         return cls(layout=GridLayout(spacing=spacing, margin=margin), region=region)
 
-    def resolve(self, image_size: ImageSize) -> FloatArray:
+    def resolve(self, image_size: ImageSize) -> Float64Array:
         """
         Compute the grid points on the frame.
 
@@ -57,10 +57,10 @@ class GridPointQuery(PointQuery):
 
         Returns
         -------
-        FloatArray
+        Float64Array
             ``(x, y)`` pixel coordinates row by row, shape (N, 2).
         """
-        points: FloatArray = self.layout.points(image_size)
+        points: Float64Array = self.layout.points(image_size)
         if self.region is None:
             return points
         x_min, y_min, x_max, y_max = (float(value) for value in self.region.to_format(Box2DFormat.XYXY))

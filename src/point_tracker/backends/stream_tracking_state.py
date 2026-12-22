@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 
-from ..array_types import FloatArray, UInt8Array
+from array_type import Float64Array, UInt8Array
+
 from ..result import TrackEstimate
 
 
@@ -13,7 +14,7 @@ class StreamTrackingState(ABC):
     """
 
     @abstractmethod
-    def push(self, frame: UInt8Array, new_coordinates: FloatArray) -> TrackEstimate:
+    def push(self, frame: UInt8Array, new_coordinates: Float64Array) -> TrackEstimate:
         """
         Add the next frame and the points queried on it.
 
@@ -21,7 +22,7 @@ class StreamTrackingState(ABC):
         ----------
         frame : UInt8Array
             RGB values of the frame, shape (H, W, 3), the size of every frame of the stream.
-        new_coordinates : FloatArray
+        new_coordinates : Float64Array
             ``(x, y)`` pixel coordinates of the points queried on this frame, shape (M, 2); may be empty.
 
         Returns

@@ -2,8 +2,8 @@ from typing import ClassVar
 
 import numpy as np
 import torch
+from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
 
-from ...array_types import BoolArray, FloatArray, IntArray, UInt8Array
 from ...frames import FrameWindow, VideoFrames
 from ...image_size import ImageSize
 from ...resizing import CoTrackerModelFrame
@@ -51,18 +51,18 @@ class CoTracker3StreamTrackingState(StreamTrackingState):
         self._window: FrameWindow[torch.Tensor] = FrameWindow(
             configuration.window_frame_count, configuration.window_step
         )
-        self._support_points: FloatArray = SupportGrid(support_grid_size).points(
+        self._support_points: Float64Array = SupportGrid(support_grid_size).points(
             configuration.model_height, configuration.model_width
         )
         self._model_frame: CoTrackerModelFrame | None = None
-        self._query_frames: IntArray = np.zeros((0,), dtype=np.int64)
-        self._query_coordinates: FloatArray = np.zeros((0, 2))
+        self._query_frames: Int64Array = np.zeros((0,), dtype=np.int64)
+        self._query_coordinates: Float64Array = np.zeros((0, 2))
         self._is_support: BoolArray = np.zeros((0,), dtype=np.bool_)
         self._track_support: torch.Tensor | None = None
         self._previous: WindowOutput | None = None
         self._settled_count: int = 0
 
-    def push(self, frame: UInt8Array, new_coordinates: FloatArray) -> TrackEstimate:
+    def push(self, frame: UInt8Array, new_coordinates: Float64Array) -> TrackEstimate:
         """
         Encode the next frame, add its points and refine the windows it completes.
 
@@ -70,7 +70,7 @@ class CoTracker3StreamTrackingState(StreamTrackingState):
         ----------
         frame : UInt8Array
             RGB values, shape (H, W, 3).
-        new_coordinates : FloatArray
+        new_coordinates : Float64Array
             ``(x, y)`` frame coordinates of the points queried on this frame, shape (M, 2).
 
         Returns
@@ -116,7 +116,7 @@ class CoTracker3StreamTrackingState(StreamTrackingState):
     def _user_count(self) -> int:
         return int(np.count_nonzero(~self._is_support))
 
-    def _add_points(self, frame_index: int, model_coordinates: FloatArray, is_support: bool) -> None:
+    def _add_points(self, frame_index: int, model_coordinates: Float64Array, is_support: bool) -> None:
         count: int = len(model_coordinates)
         self._query_frames = np.concatenate([self._query_frames, np.full((count,), frame_index, dtype=np.int64)])
         self._query_coordinates = np.concatenate([self._query_coordinates, model_coordinates.reshape(-1, 2)])
@@ -191,10 +191,10 @@ class CoTracker3StreamTrackingState(StreamTrackingState):
         end = min(end, self._window.frame_count)
         self._settled_count = max(end, start)
         rows: slice = slice(start - output.start, end - output.start)
-        user_columns: IntArray = np.flatnonzero(~self._is_support[: output.coordinates.shape[1]]).astype(np.int64)
+        user_columns: Int64Array = np.flatnonzero(~self._is_support[: output.coordinates.shape[1]]).astype(np.int64)
         columns: torch.Tensor = torch.from_numpy(user_columns)
-        coordinates: FloatArray = model_frame.to_frame(output.coordinates[rows][:, columns].double().numpy())
-        scores: FloatArray = (
+        coordinates: Float64Array = model_frame.to_frame(output.coordinates[rows][:, columns].double().numpy())
+        scores: Float64Array = (
             (torch.sigmoid(output.visibility_logits[rows]) * torch.sigmoid(output.confidence_logits[rows]))[:, columns]
             .double()
             .numpy()

@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 
-from ..array_types import FloatArray
+from array_type import Float64Array
+
 from ..image_size import ImageSize
 
 
@@ -17,7 +18,7 @@ class PointQuery(ABC):
     """
 
     @abstractmethod
-    def resolve(self, image_size: ImageSize) -> FloatArray:
+    def resolve(self, image_size: ImageSize) -> Float64Array:
         """
         Compute the points on a frame of the given size.
 
@@ -28,7 +29,7 @@ class PointQuery(ABC):
 
         Returns
         -------
-        FloatArray
+        Float64Array
             ``(x, y)`` pixel coordinates of each point, shape (N, 2); may be empty.
 
         Raises

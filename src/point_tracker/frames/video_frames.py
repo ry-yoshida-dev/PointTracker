@@ -2,9 +2,9 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import UInt8Array
 from PIL import Image
 
-from ..array_types import UInt8Array
 from ..image_size import ImageSize
 from .frame_input import FrameInput
 

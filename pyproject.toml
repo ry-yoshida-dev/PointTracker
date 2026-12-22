@@ -17,11 +17,12 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 dependencies = [
-    "numpy>=1.26",
+    "numpy>=2.2",
     "pillow>=10.0",
     "torch>=2.5",
     "huggingface-hub>=0.25",
     "opencv-contrib-python>=4.9",
+    "array-type @ git+https://github.com/ry-yoshida-dev/ArrayType.git@9000dfb88da405c2bff976895afdfff6a76096b4",
     "color @ git+https://github.com/ry-yoshida-dev/Color.git",
     "geometry @ git+https://github.com/ry-yoshida-dev/Geometry.git",
     "image-container @ git+https://github.com/ry-yoshida-dev/ImageContainer.git",

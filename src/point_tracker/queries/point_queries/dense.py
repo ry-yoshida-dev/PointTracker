@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import Float64Array
 
-from ...array_types import FloatArray
 from ...image_size import ImageSize
 from ..point_query import PointQuery
 
@@ -33,7 +33,7 @@ class DensePointQuery(PointQuery):
         if self.stride <= 0:
             raise ValueError(f"stride must be positive. got {self.stride}")
 
-    def resolve(self, image_size: ImageSize) -> FloatArray:
+    def resolve(self, image_size: ImageSize) -> Float64Array:
         """
         Compute the pixel centers on the frame.
 
@@ -44,10 +44,10 @@ class DensePointQuery(PointQuery):
 
         Returns
         -------
-        FloatArray
+        Float64Array
             ``(x, y)`` pixel coordinates row by row, shape (N, 2).
         """
-        xs: FloatArray = np.arange(0, image_size.width, self.stride, dtype=np.float64)
-        ys: FloatArray = np.arange(0, image_size.height, self.stride, dtype=np.float64)
+        xs: Float64Array = np.arange(0, image_size.width, self.stride, dtype=np.float64)
+        ys: Float64Array = np.arange(0, image_size.height, self.stride, dtype=np.float64)
         grid_x, grid_y = np.meshgrid(xs, ys, indexing="xy")
         return np.stack([grid_x.ravel(), grid_y.ravel()], axis=1)

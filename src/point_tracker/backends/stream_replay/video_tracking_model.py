@@ -1,6 +1,6 @@
 import numpy as np
+from array_type import BoolArray, Int64Array
 
-from ...array_types import BoolArray, IntArray
 from ...frames import VideoFrames
 from ...options import TrackingDirection
 from ...queries import QueryPoints
@@ -63,7 +63,7 @@ class StreamReplayVideoTrackingModel(VideoTrackingModel):
         is_late: BoolArray = queries.frame_indices > 0
         if direction is TrackingDirection.FORWARD or not bool(is_late.any()):
             return estimate
-        columns: IntArray = np.flatnonzero(is_late).astype(np.int64)
+        columns: Int64Array = np.flatnonzero(is_late).astype(np.int64)
         late: QueryPoints = queries.take(columns)
         backward: TrackEstimate = self._replay(frames.reversed(), late.reversed(len(frames)))
         return estimate.with_backward(backward, columns, late.frame_indices)
@@ -73,9 +73,9 @@ class StreamReplayVideoTrackingModel(VideoTrackingModel):
         estimate: TrackEstimate = TrackEstimate.untracked(0, frame_count, point_count)
         if not point_count:
             return estimate
-        order: IntArray = np.argsort(queries.frame_indices, kind="stable").astype(np.int64)
+        order: Int64Array = np.argsort(queries.frame_indices, kind="stable").astype(np.int64)
         ordered: QueryPoints = queries.take(order)
-        bounds: IntArray = np.searchsorted(ordered.frame_indices, np.arange(frame_count + 1)).astype(np.int64)
+        bounds: Int64Array = np.searchsorted(ordered.frame_indices, np.arange(frame_count + 1)).astype(np.int64)
         start: int = int(ordered.frame_indices[0])
         state: StreamTrackingState = self._stream_model.start()
         settled: list[TrackEstimate] = [
@@ -85,7 +85,7 @@ class StreamReplayVideoTrackingModel(VideoTrackingModel):
         settled.append(state.finish())
         for part in settled:
             rows: slice = slice(start + part.first_frame_index, start + part.first_frame_index + part.frame_count)
-            columns: IntArray = order[: part.point_count]
+            columns: Int64Array = order[: part.point_count]
             estimate.coordinates[rows, columns] = part.coordinates
             estimate.visibility_scores[rows, columns] = part.visibility_scores
         return estimate

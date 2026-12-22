@@ -4,8 +4,9 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from array_type import UInt8Array
 
-from point_tracker import UInt8Array, VideoFrames
+from point_tracker import VideoFrames
 
 
 def sample_video(video_path: Path, frame_size: tuple[int, int], frame_count: int) -> VideoFrames:

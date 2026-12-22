@@ -11,11 +11,11 @@ from typing import TYPE_CHECKING, cast
 import numpy as np
 import pytest
 import torch
+from array_type import Float64Array
 from PIL import Image
 
 from point_tracker import (
     CoordinatesPointQuery,
-    FloatArray,
     PointFrame,
     PointTrackerSettings,
     PointTracks,
@@ -76,7 +76,7 @@ def test_tapir_matches_the_authors_model(video_path: Path) -> None:
         outputs: dict[str, torch.Tensor] = model(
             model_frames(video)[None], model_queries(frame_indices, POINTS + LATE_POINTS)[None]
         )
-    expected_tracks: FloatArray = outputs["tracks"][0].transpose(0, 1).double().numpy() - 0.5
+    expected_tracks: Float64Array = outputs["tracks"][0].transpose(0, 1).double().numpy() - 0.5
     expected_scores: torch.Tensor = visibility_probability(outputs["occlusion"][0], outputs["expected_dist"][0]).T
     del model
     gc.collect()
@@ -121,7 +121,7 @@ def test_causal_tapir_stream_matches_the_authors_online_model(video_path: Path) 
 
 def run_causal_upstream(
     model: "tapir_model.TAPIR", video: torch.Tensor, query_points: torch.Tensor
-) -> tuple[FloatArray, FloatArray]:
+) -> tuple[Float64Array, Float64Array]:
     """Track online as in the authors' causal TAPIR demo; queries on frame 0. Tracks (T, N, 2), scores (T, N)."""
     frames: torch.Tensor = video[None]
     tracks: list[torch.Tensor] = []
@@ -169,8 +169,8 @@ def test_tapnext_matches_the_authors_model(video_path: Path) -> None:
     model.eval()
     frames: torch.Tensor = model_frames(video)
     query_points: torch.Tensor = model_queries(frame_indices, POINTS + LATE_POINTS)
-    expected_tracks: list[FloatArray] = []
-    expected_visible: list[FloatArray] = []
+    expected_tracks: list[Float64Array] = []
+    expected_visible: list[Float64Array] = []
     state: object = None
     with torch.no_grad():
         for index in range(FRAME_COUNT):

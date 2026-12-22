@@ -3,8 +3,8 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 import torch.nn.functional as functional
+from array_type import Float64Array
 
-from ...array_types import FloatArray
 from ...frames import VideoFrames
 from ..model_frame import ModelFrame
 
@@ -39,40 +39,40 @@ class CoTrackerModelFrame(ModelFrame):
         size: tuple[int, int] = (self.model_size.height, self.model_size.width)
         return functional.interpolate(self._pixel_tensor(frames), size=size, mode="bilinear", align_corners=True)
 
-    def to_model(self, coordinates: FloatArray) -> FloatArray:
+    def to_model(self, coordinates: Float64Array) -> Float64Array:
         """
         Map frame pixel coordinates to model pixel coordinates.
 
         Parameters
         ----------
-        coordinates : FloatArray
+        coordinates : Float64Array
             ``(x, y)`` frame coordinates, shape (..., 2).
 
         Returns
         -------
-        FloatArray
+        Float64Array
             ``(x, y)`` model coordinates, same shape.
         """
         return coordinates * self._scale
 
-    def to_frame(self, coordinates: FloatArray) -> FloatArray:
+    def to_frame(self, coordinates: Float64Array) -> Float64Array:
         """
         Map model pixel coordinates to frame pixel coordinates.
 
         Parameters
         ----------
-        coordinates : FloatArray
+        coordinates : Float64Array
             ``(x, y)`` model coordinates, shape (..., 2).
 
         Returns
         -------
-        FloatArray
+        Float64Array
             ``(x, y)`` frame coordinates, same shape.
         """
         return coordinates / self._scale
 
     @property
-    def _scale(self) -> FloatArray:
+    def _scale(self) -> Float64Array:
         return np.array(
             [
                 (self.model_size.width - 1) / max(self.image_size.width - 1, 1),

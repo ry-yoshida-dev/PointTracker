@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 
 import numpy as np
+from array_type import BoolArray, Float64Array, Int64Array
 from image_container import BinaryImage
 
-from ...array_types import BoolArray, FloatArray, IntArray
 from ...image_size import ImageSize
 from ..grid_layout import GridLayout
 from ..point_query import PointQuery
@@ -46,7 +46,7 @@ class MaskPointQuery(PointQuery):
         """
         return cls(mask=mask, layout=GridLayout(spacing=spacing, margin=margin))
 
-    def resolve(self, image_size: ImageSize) -> FloatArray:
+    def resolve(self, image_size: ImageSize) -> Float64Array:
         """
         Compute the grid points whose nearest pixel lies in the mask.
 
@@ -57,7 +57,7 @@ class MaskPointQuery(PointQuery):
 
         Returns
         -------
-        FloatArray
+        Float64Array
             ``(x, y)`` pixel coordinates row by row, shape (N, 2).
 
         Raises
@@ -69,7 +69,7 @@ class MaskPointQuery(PointQuery):
             raise ValueError(
                 f"the mask must be {image_size.width}x{image_size.height}. got {self.mask.width}x{self.mask.height}"
             )
-        points: FloatArray = self.layout.points(image_size)
-        pixels: IntArray = np.rint(points).astype(np.int64)
+        points: Float64Array = self.layout.points(image_size)
+        pixels: Int64Array = np.rint(points).astype(np.int64)
         is_inside: BoolArray = self.mask.value[pixels[:, 1], pixels[:, 0]]
         return points[is_inside]

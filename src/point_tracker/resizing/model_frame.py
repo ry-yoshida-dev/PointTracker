@@ -3,8 +3,8 @@ from dataclasses import dataclass
 
 import numpy as np
 import torch
+from array_type import Float64Array
 
-from ..array_types import FloatArray
 from ..frames import VideoFrames
 from ..image_size import ImageSize
 
@@ -50,34 +50,34 @@ class ModelFrame(ABC):
         """
 
     @abstractmethod
-    def to_model(self, coordinates: FloatArray) -> FloatArray:
+    def to_model(self, coordinates: Float64Array) -> Float64Array:
         """
         Map frame pixel coordinates to model coordinates.
 
         Parameters
         ----------
-        coordinates : FloatArray
+        coordinates : Float64Array
             ``(x, y)`` frame coordinates, shape (..., 2).
 
         Returns
         -------
-        FloatArray
+        Float64Array
             ``(x, y)`` model coordinates, same shape.
         """
 
     @abstractmethod
-    def to_frame(self, coordinates: FloatArray) -> FloatArray:
+    def to_frame(self, coordinates: Float64Array) -> Float64Array:
         """
         Map model coordinates to frame pixel coordinates.
 
         Parameters
         ----------
-        coordinates : FloatArray
+        coordinates : Float64Array
             ``(x, y)`` model coordinates, shape (..., 2).
 
         Returns
         -------
-        FloatArray
+        Float64Array
             ``(x, y)`` frame coordinates, same shape.
         """
 
