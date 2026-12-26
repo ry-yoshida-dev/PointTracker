@@ -31,13 +31,7 @@ pip install "point-tracker[tapnet,onnx]" --extra-index-url https://ry-yoshida-de
 ```
 
 Releases are published to the [ry-yoshida-dev package index](https://ry-yoshida-dev.github.io/python-index/simple/),
-which also serves the ry-yoshida-dev packages it depends on. The backend forks are installed from GitHub. uv, unlike
-pip, rejects URL dependencies of index packages, so with uv also require the fork of each backend extra directly:
-
-```bash
-uv pip install "point-tracker[cotracker]" "cotracker @ git+https://github.com/ry-yoshida-dev/co-tracker.git" \
-  --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/
-```
+which also serves the ry-yoshida-dev packages and the backend forks it depends on.
 
 Each backend extra installs a fork of the authors' code that splits the model into exportable graphs. The CoTracker3
 weights are licensed CC BY-NC 4.0 by their authors; tapnet is Apache 2.0 and AllTracker MIT.

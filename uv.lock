@@ -11,18 +11,21 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-19T14:11:46.76034Z"
+exclude-newer = "2026-12-19T22:48:07.451972Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
 handedness-rotation = false
+cartesian-axis-3d = false
 inference-engine = false
-image-container = false
+tapnet = false
 color = false
+image-container = false
 geometry = false
 units = false
+cotracker = false
+alltracker = false
 array-type = false
-cartesian-axis-3d = false
 rotation = false
 
 [[package]]
@@ -192,12 +195,16 @@ wheels = [
 [[package]]
 name = "alltracker"
 version = "0.1.0"
-source = { git = "https://github.com/ry-yoshida-dev/alltracker.git#3831daaffaab2845ae6047462d62989729aaaaee" }
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "einops" },
     { name = "numpy" },
     { name = "torch" },
     { name = "torchvision" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/alltracker/releases/download/v0.1.0/alltracker-0.1.0.tar.gz", hash = "sha256:734ba72e66e657b7c93524b25c5fb136a9bcd4e1a217520a4b30b42f7cc9ee30" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/alltracker/releases/download/v0.1.0/alltracker-0.1.0-py3-none-any.whl", hash = "sha256:2645d8b4fd4b3312ea0fb534df2a5bf1c06f9745ea63005f52437b56efd1b3bb" },
 ]
 
 [[package]]
@@ -465,10 +472,14 @@ wheels = [
 [[package]]
 name = "cotracker"
 version = "3.0.0"
-source = { git = "https://github.com/ry-yoshida-dev/co-tracker.git#5211116b2183b908aea4527f27411b1be8c8fd77" }
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "numpy" },
     { name = "torch" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/co-tracker/releases/download/v3.0.0/cotracker-3.0.0.tar.gz", hash = "sha256:e29ca789017475a31cfe4b090f1d8f25627e312d402af8f827173fdb12f15335" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/co-tracker/releases/download/v3.0.0/cotracker-3.0.0-py3-none-any.whl", hash = "sha256:345158f4bc9b48f7e48d64d0d9afdbd4b12b7a57d1ce863e7ec9e2184939bf20" },
 ]
 
 [[package]]
@@ -2110,11 +2121,11 @@ triton = [
 
 [package.metadata]
 requires-dist = [
-    { name = "alltracker", marker = "extra == 'alltracker'", git = "https://github.com/ry-yoshida-dev/alltracker.git" },
+    { name = "alltracker", marker = "extra == 'alltracker'", specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "array-type", specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "basedpyright", marker = "extra == 'dev'", specifier = ">=1.20" },
     { name = "color", specifier = ">=0.1.1", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
-    { name = "cotracker", marker = "extra == 'cotracker'", git = "https://github.com/ry-yoshida-dev/co-tracker.git" },
+    { name = "cotracker", marker = "extra == 'cotracker'", specifier = ">=3.0.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "geometry", specifier = ">=0.2.2", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "huggingface-hub", specifier = ">=0.25" },
     { name = "image-container", specifier = ">=0.0.1", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
@@ -2129,7 +2140,7 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "pyyaml", marker = "extra == 'dev'", specifier = ">=6.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.8" },
-    { name = "tapnet", marker = "extra == 'tapnet'", git = "https://github.com/ry-yoshida-dev/tapnet.git" },
+    { name = "tapnet", marker = "extra == 'tapnet'", specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "torch", specifier = ">=2.5" },
     { name = "types-pyyaml", marker = "extra == 'dev'", specifier = ">=6.0" },
 ]
@@ -2643,12 +2654,16 @@ wheels = [
 [[package]]
 name = "tapnet"
 version = "0.1.0"
-source = { git = "https://github.com/ry-yoshida-dev/tapnet.git#4596f469693e92eab43a36ed96faeb71bc69e10b" }
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "einops" },
     { name = "numpy" },
     { name = "torch" },
     { name = "torchvision" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/tapnet/releases/download/v0.1.0/tapnet-0.1.0.tar.gz", hash = "sha256:8c5e37b9eb8d8b24f9d6dbd506f9020bb9fd86a1cac986e139d6d02b77999669" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/tapnet/releases/download/v0.1.0/tapnet-0.1.0-py3-none-any.whl", hash = "sha256:935b0396b30625592cfc063bef5206c00d5790067df29079f15864854fcbaeed" },
 ]
 
 [[package]]
