@@ -26,9 +26,13 @@ Add the package with the extra of each backend you use (`cotracker`, `tapnet`, `
 `triton` for those runtimes:
 
 ```bash
-uv add "point-tracker[cotracker] @ git+https://github.com/ry-yoshida-dev/PointTracker"
-uv add "point-tracker[tapnet,onnx] @ git+https://github.com/ry-yoshida-dev/PointTracker"
+pip install "point-tracker[cotracker]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/
+pip install "point-tracker[tapnet,onnx]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/
 ```
+
+Releases are published to the [ry-yoshida-dev package index](https://ry-yoshida-dev.github.io/python-index/simple/),
+which also serves the ry-yoshida-dev packages it depends on. The backend forks are installed from GitHub; uv projects
+need them as direct dependencies, since uv rejects URL dependencies of dependencies.
 
 Each backend extra installs a fork of the authors' code that splits the model into exportable graphs. The CoTracker3
 weights are licensed CC BY-NC 4.0 by their authors; tapnet is Apache 2.0 and AllTracker MIT.

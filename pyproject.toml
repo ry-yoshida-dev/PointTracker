@@ -22,11 +22,11 @@ dependencies = [
     "torch>=2.5",
     "huggingface-hub>=0.25",
     "opencv-contrib-python>=4.9",
-    "array-type @ git+https://github.com/ry-yoshida-dev/ArrayType.git@9000dfb88da405c2bff976895afdfff6a76096b4",
-    "color @ git+https://github.com/ry-yoshida-dev/Color.git",
-    "geometry @ git+https://github.com/ry-yoshida-dev/Geometry.git@v0.1.0",
-    "image-container @ git+https://github.com/ry-yoshida-dev/ImageContainer.git",
-    "inference-engine @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git",
+    "array-type>=0.1.0",
+    "color>=0.1.1",
+    "geometry>=0.2.2",
+    "image-container>=0.0.1",
+    "inference-engine>=0.1.0",
 ]
 
 [project.urls]
@@ -37,8 +37,8 @@ Homepage = "https://github.com/ry-yoshida-dev/PointTracker"
 cotracker = ["cotracker @ git+https://github.com/ry-yoshida-dev/co-tracker.git"]
 tapnet = ["tapnet @ git+https://github.com/ry-yoshida-dev/tapnet.git"]
 alltracker = ["alltracker @ git+https://github.com/ry-yoshida-dev/alltracker.git"]
-onnx = ["inference-engine[onnx] @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git"]
-triton = ["inference-engine[triton] @ git+https://github.com/ry-yoshida-dev/InferenceEngine.git"]
+onnx = ["inference-engine[onnx]>=0.1.0"]
+triton = ["inference-engine[triton]>=0.1.0"]
 dev = [
     "point-tracker[onnx,triton]",
     "pytest>=8.0",
@@ -92,3 +92,15 @@ convention = "numpy"
 
 [tool.uv]
 exclude-newer = "7 days"
+exclude-newer-package = {array-type = false, cartesian-axis-3d = false, color = false, geometry = false, handedness-rotation = false, image-container = false, inference-engine = false, rotation = false, units = false}
+
+[[tool.uv.index]]
+name = "ry-yoshida-dev"
+url = "https://ry-yoshida-dev.github.io/python-index/simple/"
+
+[tool.uv.sources]
+array-type = {index = "ry-yoshida-dev"}
+color = {index = "ry-yoshida-dev"}
+geometry = {index = "ry-yoshida-dev"}
+image-container = {index = "ry-yoshida-dev"}
+inference-engine = {index = "ry-yoshida-dev"}
