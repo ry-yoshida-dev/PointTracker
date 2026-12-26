@@ -95,11 +95,23 @@ Export once, then track with ONNX Runtime or Triton:
 import dataclasses
 from pathlib import Path
 
-from point_tracker import RuntimeKind
+from point_tracker import Device, OnnxAccelerator, OnnxRuntimeOptions, RuntimeKind, TensorRTOptions
 
 settings = PointTrackerSettings(backend=TrackerBackend.COTRACKER3, weights_path="facebook/cotracker3/scaled_online.pth")
 settings.export_onnx(Path("exports/cotracker3_online"))
 tracker = dataclasses.replace(settings, weights_path="exports/cotracker3_online", runtime=RuntimeKind.ONNX).build()
+
+# TensorRT with float16 kernels, its engines cached across runs
+tracker = dataclasses.replace(
+    settings,
+    weights_path="exports/cotracker3_online",
+    device=Device.CUDA,
+    runtime=RuntimeKind.ONNX,
+    onnx_runtime=OnnxRuntimeOptions(
+        accelerator=OnnxAccelerator.TENSORRT,
+        tensorrt=TensorRTOptions(is_fp16_enabled=True, engine_cache_directory="exports/cotracker3_online/trt"),
+    ),
+).build()
 
 settings.export_triton(Path("exports/cotracker3_triton"))
 # tritonserver --model-repository=exports/cotracker3_triton/model_repository

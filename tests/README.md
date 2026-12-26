@@ -27,4 +27,4 @@ authors' predictors on real checkpoints (marked `slow`, skipped unless `pytest -
 | [test_tapnet_pretrained.py](./test_tapnet_pretrained.py) | BootsTAPIR, causal BootsTAPIR and BootsTAPNext matching the authors' models on a real video (slow). |
 | [test_alltracker.py](./test_alltracker.py) | AllTracker on stub graphs: padding and sizes, window schedule in both directions, streams with late runs. |
 | [test_alltracker_pretrained.py](./test_alltracker_pretrained.py) | AllTracker offline and streaming matching the authors' demo on a real video (slow). |
-| [test_presets.py](./test_presets.py) | Every YAML preset setting every field and building settings of its backend, and preset coverage of every backend. |
+| [test_presets.py](./test_presets.py) | Every YAML preset setting every field, every ONNX Runtime option at its default, and building settings of its backend, and preset coverage of every backend. |

@@ -9,7 +9,7 @@ import point_tracker
 from point_tracker import (
     Device,
     ImageSize,
-    OnnxExecutionProvider,
+    OnnxRuntimeOptions,
     PointTrackerSettings,
     Precision,
     RuntimeKind,
@@ -53,9 +53,8 @@ def optional_number[NumberT: (int, float)](value: object, kind: type[NumberT]) -
 def build_settings(path: Path) -> PointTrackerSettings:
     section: dict[str, object] = to_section(to_section(yaml.safe_load(path.read_text(encoding="utf-8")))[SECTION])
     parameters: dict[str, object] = to_section(section["parameters"])
-    providers: object = section["onnx_providers"]
-    assert isinstance(providers, list)
-    provider_values: list[object] = cast(list[object], providers)
+    # Every ONNX Runtime option is written out at its default, so Hydra overrides of any of them need no "+".
+    assert section["onnx_runtime"] == dataclasses.asdict(OnnxRuntimeOptions())
     frame_batch_size: int = integer(section["frame_batch_size"])
     model_size: object = parameters["model_size"]
     is_certainty_weighted: object = parameters["is_certainty_weighted"]
@@ -69,7 +68,7 @@ def build_settings(path: Path) -> PointTrackerSettings:
         device=Device(text(section["device"])),
         precision=Precision(text(section["precision"])),
         runtime=RuntimeKind(text(section["runtime"])),
-        onnx_providers=tuple(OnnxExecutionProvider(text(value)) for value in provider_values),
+        onnx_runtime=OnnxRuntimeOptions(),
         triton_url=text(section["triton_url"]),
         triton_protocol=TritonProtocol(text(section["triton_protocol"])),
         parameters=TrackingParameters(

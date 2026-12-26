@@ -20,7 +20,7 @@ class PointTrackerSettings(RuntimeSettings):
     Everything needed to load and run a point tracker, identical for every backend.
 
     The fields map one-to-one onto the ``point_tracker`` section of the YAML presets under ``config/``. ``device``,
-    ``precision``, ``runtime``, ``onnx_providers``, ``triton_url`` and ``triton_protocol`` are the fields of
+    ``precision``, ``runtime``, ``onnx_runtime``, ``triton_url`` and ``triton_protocol`` are the fields of
     ``RuntimeSettings``.
 
     Attributes

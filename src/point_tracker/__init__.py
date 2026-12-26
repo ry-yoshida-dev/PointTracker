@@ -1,5 +1,17 @@
 from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
-from inference_engine import Device, OnnxExecutionProvider, Precision, RuntimeKind, TritonModelConfig, TritonProtocol
+from inference_engine import (
+    CoreMLOptions,
+    CudaOptions,
+    Device,
+    OnnxAccelerator,
+    OnnxExecutionProvider,
+    OnnxRuntimeOptions,
+    Precision,
+    RuntimeKind,
+    TensorRTOptions,
+    TritonModelConfig,
+    TritonProtocol,
+)
 
 from .backends import StreamTrackingModel, StreamTrackingState, VideoTrackingModel
 from .frames import FrameInput, VideoFrames
@@ -25,6 +37,8 @@ from .visualization import TrackRenderer
 __all__ = [
     "BoolArray",
     "CoordinatesPointQuery",
+    "CoreMLOptions",
+    "CudaOptions",
     "DensePointQuery",
     "Device",
     "Float64Array",
@@ -34,7 +48,9 @@ __all__ = [
     "ImageSize",
     "Int64Array",
     "MaskPointQuery",
+    "OnnxAccelerator",
     "OnnxExecutionProvider",
+    "OnnxRuntimeOptions",
     "PointFrame",
     "PointQuery",
     "PointTracker",
@@ -46,6 +62,7 @@ __all__ = [
     "RuntimeKind",
     "StreamTrackingModel",
     "StreamTrackingState",
+    "TensorRTOptions",
     "TrackEstimate",
     "TrackRenderer",
     "TrackerBackend",

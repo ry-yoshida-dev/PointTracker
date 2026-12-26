@@ -11,7 +11,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-15T05:05:13.854739Z"
+exclude-newer = "2026-12-19T11:09:13.884695Z"
 exclude-newer-span = "P7D"
 
 [[package]]
@@ -205,7 +205,7 @@ wheels = [
 [[package]]
 name = "array-type"
 version = "0.1.0"
-source = { git = "https://github.com/ry-yoshida-dev/ArrayType.git?rev=9000dfb88da405c2bff976895afdfff6a76096b4#9000dfb88da405c2bff976895afdfff6a76096b4" }
+source = { git = "https://github.com/ry-yoshida-dev/ArrayType.git#9000dfb88da405c2bff976895afdfff6a76096b4" }
 dependencies = [
     { name = "numpy" },
 ]
@@ -993,8 +993,8 @@ dependencies = [
 
 [[package]]
 name = "inference-engine"
-version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/InferenceEngine.git#5a1d81e2644889caa369d024c1a4508bad4d9ede" }
+version = "0.1.0"
+source = { git = "https://github.com/ry-yoshida-dev/InferenceEngine.git#f98f8dc137ae2719dfafc2884833dc054bebe583" }
 dependencies = [
     { name = "numpy" },
     { name = "torch" },
