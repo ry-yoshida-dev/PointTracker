@@ -20,13 +20,15 @@ dependencies = [
     "numpy>=2.2",
     "pillow>=10.0",
     "torch>=2.5",
-    "huggingface-hub>=0.25",
-    "opencv-contrib-python>=4.9",
     "array-type>=0.1.0",
     "color>=0.1.1",
+    "file-downloader>=0.2.0",
     "geometry>=0.2.2",
     "image-container>=0.0.1",
+    "image-drawing>=0.2.1",
     "inference-engine>=0.1.0",
+    "license-kit>=0.3.0",
+    "model-downloader>=0.2.0",
 ]
 
 [project.urls]
@@ -41,6 +43,7 @@ onnx = ["inference-engine[onnx]>=0.1.0"]
 triton = ["inference-engine[triton]>=0.1.0"]
 dev = [
     "point-tracker[onnx,triton]",
+    "opencv-contrib-python>=4.9",
     "pytest>=8.0",
     "pyyaml>=6.0",
     "types-PyYAML>=6.0",
@@ -92,7 +95,7 @@ convention = "numpy"
 
 [tool.uv]
 exclude-newer = "7 days"
-exclude-newer-package = {alltracker = false, array-type = false, cartesian-axis-3d = false, color = false, cotracker = false, geometry = false, handedness-rotation = false, image-container = false, inference-engine = false, rotation = false, tapnet = false, units = false}
+exclude-newer-package = {alltracker = false, array-type = false, cartesian-axis-3d = false, color = false, cotracker = false, file-downloader = false, geometry = false, handedness-rotation = false, hugging-face-account = false, image-container = false, image-drawing = false, inference-engine = false, license-kit = false, model-downloader = false, rotation = false, tapnet = false, units = false}
 
 [[tool.uv.index]]
 name = "ry-yoshida-dev"
@@ -103,7 +106,11 @@ alltracker = {index = "ry-yoshida-dev"}
 array-type = {index = "ry-yoshida-dev"}
 color = {index = "ry-yoshida-dev"}
 cotracker = {index = "ry-yoshida-dev"}
+file-downloader = {index = "ry-yoshida-dev"}
 geometry = {index = "ry-yoshida-dev"}
 image-container = {index = "ry-yoshida-dev"}
+image-drawing = {index = "ry-yoshida-dev"}
 inference-engine = {index = "ry-yoshida-dev"}
+license-kit = {index = "ry-yoshida-dev"}
+model-downloader = {index = "ry-yoshida-dev"}
 tapnet = {index = "ry-yoshida-dev"}

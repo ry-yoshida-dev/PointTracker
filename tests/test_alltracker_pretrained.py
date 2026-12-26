@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, cast
 import numpy as np
 import pytest
 import torch
+from model_downloader import ModelDownloader
 from PIL import Image
 
 from point_tracker import (
@@ -22,6 +23,7 @@ from point_tracker import (
     TrackingParameters,
     VideoFrames,
 )
+from point_tracker.graphs import CheckpointFile
 
 from .sample_video import sample_video
 
@@ -40,10 +42,7 @@ SCORE_TOLERANCE: float = 1e-3
 
 
 def checkpoint_path() -> Path:
-    import huggingface_hub
-
-    path: str = huggingface_hub.hf_hub_download("aharley/alltracker", "alltracker.pth")
-    return Path(path)
+    return CheckpointFile.resolve("aharley/alltracker/alltracker.pth", ModelDownloader()).path
 
 
 def upstream_tracks(

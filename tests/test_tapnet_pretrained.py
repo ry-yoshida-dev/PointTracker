@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 import torch
 from array_type import Float64Array
+from model_downloader import ModelDownloader
 from PIL import Image
 
 from point_tracker import (
@@ -23,6 +24,7 @@ from point_tracker import (
     TrackingDirection,
     VideoFrames,
 )
+from point_tracker.graphs import CheckpointFile
 
 from .sample_video import sample_video
 
@@ -40,10 +42,7 @@ TOLERANCE_PIXELS: float = 1e-2
 
 
 def hub_file(name: str) -> Path:
-    import huggingface_hub
-
-    path: str = huggingface_hub.hf_hub_download("google/tapnet", name)
-    return Path(path)
+    return CheckpointFile.resolve(f"google/tapnet/{name}", ModelDownloader()).path
 
 
 def model_frames(video: VideoFrames) -> torch.Tensor:

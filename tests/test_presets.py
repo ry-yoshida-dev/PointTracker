@@ -4,9 +4,11 @@ from typing import cast
 
 import pytest
 import yaml
+from file_downloader import HuggingFaceSource
 
 import point_tracker
 from point_tracker import (
+    TRACKER_WEIGHTS,
     Device,
     ImageSize,
     OnnxRuntimeOptions,
@@ -55,6 +57,7 @@ def build_settings(path: Path) -> PointTrackerSettings:
     parameters: dict[str, object] = to_section(section["parameters"])
     # Every ONNX Runtime option is written out at its default, so Hydra overrides of any of them need no "+".
     assert section["onnx_runtime"] == dataclasses.asdict(OnnxRuntimeOptions())
+    assert section["weights_license"] is None
     frame_batch_size: int = integer(section["frame_batch_size"])
     model_size: object = parameters["model_size"]
     is_certainty_weighted: object = parameters["is_certainty_weighted"]
@@ -99,3 +102,11 @@ def test_preset_builds_settings_of_its_folder(path: Path) -> None:
 
     assert settings.backend.value == path.parent.name
     assert settings.runtime is RuntimeKind.PYTORCH
+
+
+def test_catalog_declares_exactly_the_checkpoints_the_presets_name() -> None:
+    sources = [source for weights in TRACKER_WEIGHTS for source in weights.file.sources]
+    hub_paths = [f"{s.repository_id}/{s.filename}" for s in sources if isinstance(s, HuggingFaceSource)]
+
+    assert len(hub_paths) == len(set(hub_paths)) == len(TRACKER_WEIGHTS)
+    assert set(hub_paths) == {build_settings(path).weights_path for path in PRESET_PATHS}

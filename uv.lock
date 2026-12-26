@@ -11,22 +11,27 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-19T22:48:07.451972Z"
+exclude-newer = "2026-12-19T23:25:25.752835Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
-handedness-rotation = false
-cartesian-axis-3d = false
-inference-engine = false
+image-drawing = false
 tapnet = false
 color = false
 image-container = false
+file-downloader = false
 geometry = false
-units = false
-cotracker = false
+hugging-face-account = false
 alltracker = false
 array-type = false
 rotation = false
+handedness-rotation = false
+inference-engine = false
+model-downloader = false
+units = false
+cotracker = false
+cartesian-axis-3d = false
+license-kit = false
 
 [[package]]
 name = "aiohappyeyeballs"
@@ -449,15 +454,15 @@ wheels = [
 
 [[package]]
 name = "color"
-version = "0.1.1"
+version = "0.2.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "numpy" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/Color/releases/download/v0.1.1/color-0.1.1.tar.gz", hash = "sha256:37d8a454379778b4a0a815e1e6014607f9ae0985b078a5e2a24548178b32063a" }
+sdist = { url = "https://github.com/ry-yoshida-dev/Color/releases/download/v0.2.0/color-0.2.0.tar.gz", hash = "sha256:681a6bddcc8144d099acb5bc3eda32a0bc4759539a356f391be2d743a670adf7" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/Color/releases/download/v0.1.1/color-0.1.1-py3-none-any.whl", hash = "sha256:5a7903f03fe264e4edb875481847c5d199bf50a17ef14a3dbed195c48e143daf" },
+    { url = "https://github.com/ry-yoshida-dev/Color/releases/download/v0.2.0/color-0.2.0-py3-none-any.whl", hash = "sha256:f5282a350f0626236e128783712b285d55aaca7d49e5b04f88fef4d5d023e9e6" },
 ]
 
 [[package]]
@@ -565,6 +570,20 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/2c/77/850bef8d72ffb9219f0b1aac23fbc1bf7d038ee6ea666f331fa273031aa2/einops-0.8.2.tar.gz", hash = "sha256:609da665570e5e265e27283aab09e7f279ade90c4f01bcfca111f3d3e13f2827", size = 56261, upload-time = "2026-01-26T04:13:17.638Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2a/09/f8d8f8f31e4483c10a906437b4ce31bdf3d6d417b73fe33f1a8b59e34228/einops-0.8.2-py3-none-any.whl", hash = "sha256:54058201ac7087911181bfec4af6091bb59380360f069276601256a76af08193", size = 65638, upload-time = "2026-01-26T04:13:18.546Z" },
+]
+
+[[package]]
+name = "file-downloader"
+version = "0.2.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "filelock" },
+    { name = "hugging-face-account" },
+    { name = "huggingface-hub" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/FileDownloader/releases/download/v0.2.0/file_downloader-0.2.0.tar.gz", hash = "sha256:80b5efb5d727123ca63fd4283dd7eb2158e57babb31a3e0900b9551c9cbaccf0" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/FileDownloader/releases/download/v0.2.0/file_downloader-0.2.0-py3-none-any.whl", hash = "sha256:b0839388f3dd02c5ff45ee362554bc68b15cde676d5485c720c0efcb94a2729f" },
 ]
 
 [[package]]
@@ -993,6 +1012,19 @@ wheels = [
 ]
 
 [[package]]
+name = "hugging-face-account"
+version = "0.2.1"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "httpx2" },
+    { name = "huggingface-hub" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/HuggingFaceAccount/releases/download/v0.2.1/hugging_face_account-0.2.1.tar.gz", hash = "sha256:566bf628b893b8f32d1963cb8af1bb320fb1d36b884fb6d6f49632c204e84db2" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/HuggingFaceAccount/releases/download/v0.2.1/hugging_face_account-0.2.1-py3-none-any.whl", hash = "sha256:0d2f09818c9e7711615e2f6482b605be9d74363263e7037c80ff4075d9820ef8" },
+]
+
+[[package]]
 name = "huggingface-hub"
 version = "2.7.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1035,6 +1067,22 @@ dependencies = [
 sdist = { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.0.1/image_container-0.0.1.tar.gz", hash = "sha256:1259b786a4d2861a07c82c08c33908425e293a63d15b23877044b73fc80187c1" }
 wheels = [
     { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.0.1/image_container-0.0.1-py3-none-any.whl", hash = "sha256:3bda43e852bcebdd4042b93ba48810c5d3c77be25cc5ed562c953128bc886f4d" },
+]
+
+[[package]]
+name = "image-drawing"
+version = "0.2.1"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "array-type" },
+    { name = "color" },
+    { name = "numpy" },
+    { name = "opencv-contrib-python" },
+    { name = "pillow" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/ImageDrawing/releases/download/v0.2.1/image_drawing-0.2.1.tar.gz", hash = "sha256:bf0dfd359ce82e9b46a2fe3439936c564e2cfd266906d7865b5856b568dc8571" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/ImageDrawing/releases/download/v0.2.1/image_drawing-0.2.1-py3-none-any.whl", hash = "sha256:1d88b04195ea46d14c819e5d8905dd2a14a7dd81da942337ce8e57274a64b398" },
 ]
 
 [[package]]
@@ -1186,6 +1234,15 @@ wheels = [
 ]
 
 [[package]]
+name = "license-kit"
+version = "0.3.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+sdist = { url = "https://github.com/ry-yoshida-dev/License/releases/download/v0.3.0/license_kit-0.3.0.tar.gz", hash = "sha256:fab3830199aabe264326f406d2c20f85564c3a4dffaa6ea15579ba0f3c9b3826" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/License/releases/download/v0.3.0/license_kit-0.3.0-py3-none-any.whl", hash = "sha256:3b6f36e8a74677b7907055a9e043a3b9fac9da93f70933bede4ba683c0abd3ca" },
+]
+
+[[package]]
 name = "markupsafe"
 version = "3.0.4"
 source = { registry = "https://pypi.org/simple" }
@@ -1332,6 +1389,21 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/79/2b/a826ba18d2179a56e144aef69e57fb2ab7c464ef0b2111940ee8a3a223a2/ml_dtypes-0.5.4-cp314-cp314t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:0d2ffd05a2575b1519dc928c0b93c06339eb67173ff53acb00724502cda231cf", size = 5366332, upload-time = "2025-11-17T22:32:21.193Z" },
     { url = "https://files.pythonhosted.org/packages/84/44/f4d18446eacb20ea11e82f133ea8f86e2bf2891785b67d9da8d0ab0ef525/ml_dtypes-0.5.4-cp314-cp314t-win_amd64.whl", hash = "sha256:4381fe2f2452a2d7589689693d3162e876b3ddb0a832cde7a414f8e1adf7eab1", size = 236612, upload-time = "2025-11-17T22:32:22.579Z" },
     { url = "https://files.pythonhosted.org/packages/ad/3f/3d42e9a78fe5edf792a83c074b13b9b770092a4fbf3462872f4303135f09/ml_dtypes-0.5.4-cp314-cp314t-win_arm64.whl", hash = "sha256:11942cbf2cf92157db91e5022633c0d9474d4dfd813a909383bd23ce828a4b7d", size = 168825, upload-time = "2025-11-17T22:32:23.766Z" },
+]
+
+[[package]]
+name = "model-downloader"
+version = "0.2.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "file-downloader" },
+    { name = "hugging-face-account" },
+    { name = "huggingface-hub" },
+    { name = "license-kit" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.2.0/model_downloader-0.2.0.tar.gz", hash = "sha256:d2a3dbda2d4ea7a069da752a82989281db0407b740c43ca4ddab5b58b8bf7e7d" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.2.0/model_downloader-0.2.0-py3-none-any.whl", hash = "sha256:88a9f78477ae1d1d4c90662a4b121433024482aabc88e0c4e8e2c1229c8684e2" },
 ]
 
 [[package]]
@@ -2083,12 +2155,14 @@ source = { editable = "." }
 dependencies = [
     { name = "array-type" },
     { name = "color" },
+    { name = "file-downloader" },
     { name = "geometry" },
-    { name = "huggingface-hub" },
     { name = "image-container" },
+    { name = "image-drawing" },
     { name = "inference-engine" },
+    { name = "license-kit" },
+    { name = "model-downloader" },
     { name = "numpy" },
-    { name = "opencv-contrib-python" },
     { name = "pillow" },
     { name = "torch" },
 ]
@@ -2104,6 +2178,7 @@ dev = [
     { name = "basedpyright" },
     { name = "inference-engine", extra = ["onnx", "triton"] },
     { name = "mypy" },
+    { name = "opencv-contrib-python" },
     { name = "pytest" },
     { name = "pyyaml" },
     { name = "ruff" },
@@ -2126,15 +2201,18 @@ requires-dist = [
     { name = "basedpyright", marker = "extra == 'dev'", specifier = ">=1.20" },
     { name = "color", specifier = ">=0.1.1", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "cotracker", marker = "extra == 'cotracker'", specifier = ">=3.0.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "file-downloader", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "geometry", specifier = ">=0.2.2", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
-    { name = "huggingface-hub", specifier = ">=0.25" },
     { name = "image-container", specifier = ">=0.0.1", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "image-drawing", specifier = ">=0.2.1", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "inference-engine", specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "inference-engine", extras = ["onnx"], marker = "extra == 'onnx'", specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "inference-engine", extras = ["triton"], marker = "extra == 'triton'", specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "license-kit", specifier = ">=0.3.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "model-downloader", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.13" },
     { name = "numpy", specifier = ">=2.2" },
-    { name = "opencv-contrib-python", specifier = ">=4.9" },
+    { name = "opencv-contrib-python", marker = "extra == 'dev'", specifier = ">=4.9" },
     { name = "pillow", specifier = ">=10.0" },
     { name = "point-tracker", extras = ["onnx", "triton"], marker = "extra == 'dev'" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },

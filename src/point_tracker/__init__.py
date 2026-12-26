@@ -33,8 +33,10 @@ from .settings import PointTrackerSettings
 from .stream import TrackingStream
 from .tracker import PointTracker
 from .visualization import TrackRenderer
+from .weights import TRACKER_WEIGHTS
 
 __all__ = [
+    "TRACKER_WEIGHTS",
     "BoolArray",
     "CoordinatesPointQuery",
     "CoreMLOptions",

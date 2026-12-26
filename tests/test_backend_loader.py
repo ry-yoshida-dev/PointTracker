@@ -1,4 +1,5 @@
 import dataclasses
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,6 +9,8 @@ import numpy as np
 import pytest
 import torch
 from inference_engine import ExportManifestFile, GraphRuntime
+from license_kit import UNDECLARED_LICENSE, IntendedUse, License, UsePolicy, UseRestrictionError
+from model_downloader import ModelDownloader
 
 from point_tracker import (
     CoordinatesPointQuery,
@@ -84,6 +87,19 @@ class DriftLoader(BackendLoader[DriftConfiguration]):
         return PointTracker(settings, GraphDriftModel(graphs["drift"], configuration.score), None)
 
 
+COMMERCIAL_USE: UsePolicy = UsePolicy(
+    intended_use=IntendedUse(
+        is_commercial=True,
+        is_research_only=False,
+        is_used_for_ai_training=False,
+        is_modified=False,
+        is_combined=True,
+        is_redistributed=False,
+        is_offered_over_network=False,
+    )
+)
+
+
 @pytest.fixture
 def checkpoint_settings(tmp_path: Path) -> PointTrackerSettings:
     checkpoint = tmp_path / "drift.pth"
@@ -95,15 +111,16 @@ def test_onnx_export_tracks_like_pytorch(
     checkpoint_settings: PointTrackerSettings, frames: VideoFrames, tmp_path: Path
 ) -> None:
     query = CoordinatesPointQuery.from_coordinates([(10.0, 10.0)])
-    expected = DriftLoader().load(checkpoint_settings).track(frames, query, frame_index=2)
+    expected = DriftLoader().load(checkpoint_settings, ModelDownloader()).track(frames, query, frame_index=2)
     export_directory = tmp_path / "export"
-    DriftLoader().export(checkpoint_settings, export_directory, ExportTargets.onnx(export_directory))
+    DriftLoader().export(checkpoint_settings, export_directory, ExportTargets.onnx(export_directory), ModelDownloader())
     manifest = TrackerExportManifest.read(export_directory)
     assert manifest.runtime is RuntimeKind.ONNX and manifest.configuration == {"score": 0.75}
+    assert manifest.source_weights == "drift.pth"
     onnx_settings = dataclasses.replace(
         checkpoint_settings, weights_path=str(export_directory), runtime=RuntimeKind.ONNX
     )
-    actual = DriftLoader().load(onnx_settings).track(frames, query, frame_index=2)
+    actual = DriftLoader().load(onnx_settings, ModelDownloader()).track(frames, query, frame_index=2)
     np.testing.assert_allclose(actual.coordinates, expected.coordinates, atol=1e-6)
     np.testing.assert_allclose(actual.visibility_scores, 0.75)
 
@@ -111,16 +128,53 @@ def test_onnx_export_tracks_like_pytorch(
 def test_export_of_other_runtime_is_rejected(checkpoint_settings: PointTrackerSettings, tmp_path: Path) -> None:
     export_directory = tmp_path / "export"
 
-    DriftLoader().export(checkpoint_settings, export_directory, ExportTargets.onnx(export_directory))
+    DriftLoader().export(checkpoint_settings, export_directory, ExportTargets.onnx(export_directory), ModelDownloader())
     triton_settings = dataclasses.replace(
         checkpoint_settings, weights_path=str(export_directory), runtime=RuntimeKind.TRITON
     )
     with pytest.raises(ValueError, match="export for"):
-        DriftLoader().load(triton_settings)
+        DriftLoader().load(triton_settings, ModelDownloader())
 
 
 def test_loader_rejects_parameters_its_model_cannot_apply(checkpoint_settings: PointTrackerSettings) -> None:
     settings = dataclasses.replace(checkpoint_settings, parameters=TrackingParameters(iteration_count=2))
 
     with pytest.raises(ValueError, match="iteration_count"):
-        DriftLoader().load(settings)
+        DriftLoader().load(settings, ModelDownloader())
+
+
+def test_use_of_a_checkpoint_is_checked_against_its_declared_license(
+    checkpoint_settings: PointTrackerSettings,
+) -> None:
+    downloader = ModelDownloader(use_policy=COMMERCIAL_USE)
+
+    with pytest.raises(UseRestrictionError) as raised:
+        DriftLoader().load(checkpoint_settings, downloader)
+    assert raised.value.assessment.licenses == frozenset({UNDECLARED_LICENSE})
+    declared = dataclasses.replace(checkpoint_settings, weights_license=License.MIT)
+    tracker = DriftLoader().load(declared, downloader)
+    assert tracker.use_assessment is not None
+    assert DriftLoader().load(checkpoint_settings, ModelDownloader()).use_assessment is None
+
+
+@pytest.mark.parametrize(
+    ("source_weights", "restricting"), [("cotracker3-scaled-offline", "CC BY-NC 4.0"), (None, "Undeclared")]
+)
+def test_use_of_an_export_is_checked_for_the_checkpoint_it_was_made_from(
+    checkpoint_settings: PointTrackerSettings, tmp_path: Path, source_weights: str | None, restricting: str
+) -> None:
+    export_directory = tmp_path / "export"
+    DriftLoader().export(checkpoint_settings, export_directory, ExportTargets.onnx(export_directory), ModelDownloader())
+    manifest_path = export_directory / TrackerExportManifest.FILE_NAME
+    document: dict[str, object] = json.loads(manifest_path.read_text(encoding="utf-8"))
+    del document["source_weights"]  # as in exports made before it was recorded
+    if source_weights is not None:
+        document["source_weights"] = source_weights
+    manifest_path.write_text(json.dumps(document), encoding="utf-8")
+    onnx_settings = dataclasses.replace(
+        checkpoint_settings, weights_path=str(export_directory), runtime=RuntimeKind.ONNX
+    )
+
+    with pytest.raises(UseRestrictionError, match=restricting):
+        DriftLoader().load(onnx_settings, ModelDownloader(use_policy=COMMERCIAL_USE))
+    assert DriftLoader().load(onnx_settings, ModelDownloader()).use_assessment is None

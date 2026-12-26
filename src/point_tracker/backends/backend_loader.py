@@ -12,11 +12,14 @@ from inference_engine import (
     TorchGraphRuntime,
     TorchRuntime,
 )
+from license_kit import UseAssessment
+from model_downloader import DownloadedModel, ModelDownloader
 
 from ..graphs import CheckpointFile, ExportTargets, GraphSpecification, LoadedGraphs, TrackerExportManifest
 from ..image_size import ImageSize
 from ..options import TrackerBackend, TrackingParameter
 from ..settings import PointTrackerSettings
+from ..weights import TRACKER_WEIGHTS
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
@@ -38,14 +41,18 @@ class BackendLoader[ConfigurationT: "DataclassInstance"](ABC):
     BACKEND: ClassVar[TrackerBackend]
     SUPPORTED_PARAMETERS: ClassVar[frozenset[TrackingParameter]]
 
-    def load(self, settings: PointTrackerSettings) -> "PointTracker":
+    def load(self, settings: PointTrackerSettings, model_downloader: ModelDownloader) -> "PointTracker":
         """
         Build the tracker: on the checkpoint with ``PYTORCH``, on the graphs of an export directory otherwise.
+
+        The intended use is checked first, for an export against the licensing of the checkpoint it was made from.
 
         Parameters
         ----------
         settings : PointTrackerSettings
             Settings of this backend.
+        model_downloader : ModelDownloader
+            Downloader with its Hub settings and the use policy checked before anything is downloaded.
 
         Returns
         -------
@@ -55,20 +62,26 @@ class BackendLoader[ConfigurationT: "DataclassInstance"](ABC):
         Raises
         ------
         ValueError
-            If the settings or the export are of another backend, the export was made for another runtime or the
-            settings override a parameter the backend does not support.
+            If the settings or the export are of another backend, the export was made for another runtime, the
+            settings override a parameter the backend does not support or ``weights_license`` is given for a
+            checkpoint of the catalog.
+        license_kit.UseRestrictionError
+            If the licensing does not permit the intended use.
         """
         self._require_settings(settings)
         if settings.runtime is RuntimeKind.PYTORCH:
-            loaded: LoadedGraphs[ConfigurationT] = self.read_checkpoint(
-                settings, CheckpointFile.resolve(settings.weights_path)
+            checkpoint: DownloadedModel = CheckpointFile.resolve(
+                settings.weights_path, model_downloader, settings.weights_license
             )
+            loaded: LoadedGraphs[ConfigurationT] = self.read_checkpoint(settings, checkpoint.path)
             runtime: TorchRuntime = TorchRuntime(settings.device, settings.precision)
             torch_graphs: dict[str, GraphRuntime] = {
                 graph.role: TorchGraphRuntime(graph.module, runtime, graph.input_names, graph.output_names)
                 for graph in loaded.graphs
             }
-            return self.assemble(settings, loaded.configuration, torch_graphs)
+            tracker: PointTracker = self.assemble(settings, loaded.configuration, torch_graphs)
+            tracker.use_assessment = checkpoint.assessment
+            return tracker
         directory: Path = Path(settings.weights_path)
         manifest: TrackerExportManifest = TrackerExportManifest.read(directory)
         if manifest.backend is not self.BACKEND or manifest.runtime is not settings.runtime:
@@ -76,12 +89,26 @@ class BackendLoader[ConfigurationT: "DataclassInstance"](ABC):
                 f"{directory} holds a {manifest.backend} export for {manifest.runtime}, not {self.BACKEND} for "
                 + f"{settings.runtime}."
             )
+        source_weights: str = directory.name if manifest.source_weights is None else manifest.source_weights
+        use_assessment: UseAssessment | None = model_downloader.assess(
+            TRACKER_WEIGHTS, source_weights, licensing=settings.weights_license
+        )
         exported_graphs: dict[str, GraphRuntime] = {
             role: settings.open_graph(directory, name) for role, name in manifest.graph_names.items()
         }
-        return self.assemble(settings, self.read_configuration(manifest.configuration_file(directory)), exported_graphs)
+        exported_tracker: PointTracker = self.assemble(
+            settings, self.read_configuration(manifest.configuration_file(directory)), exported_graphs
+        )
+        exported_tracker.use_assessment = use_assessment
+        return exported_tracker
 
-    def export(self, settings: PointTrackerSettings, directory: Path, targets: ExportTargets) -> None:
+    def export(
+        self,
+        settings: PointTrackerSettings,
+        directory: Path,
+        targets: ExportTargets,
+        model_downloader: ModelDownloader,
+    ) -> None:
         """
         Export every graph of the checkpoint and record them in the manifest of ``directory``.
 
@@ -95,19 +122,24 @@ class BackendLoader[ConfigurationT: "DataclassInstance"](ABC):
             Export directory; created when missing.
         targets : ExportTargets
             Where the graphs go.
+        model_downloader : ModelDownloader
+            Downloader with its Hub settings and the use policy checked before anything is downloaded.
 
         Raises
         ------
         ValueError
-            If the settings are of another backend, override a parameter the backend does not support or ``runtime``
-            is not ``PYTORCH``.
+            If the settings are of another backend, override a parameter the backend does not support, ``runtime``
+            is not ``PYTORCH`` or ``weights_license`` is given for a checkpoint of the catalog.
+        license_kit.UseRestrictionError
+            If the licensing does not permit the intended use.
         """
         self._require_settings(settings)
         if settings.runtime is not RuntimeKind.PYTORCH:
             raise ValueError(f"exports are made from a checkpoint, with runtime pytorch. got {settings.runtime}")
-        loaded: LoadedGraphs[ConfigurationT] = self.read_checkpoint(
-            settings, CheckpointFile.resolve(settings.weights_path)
+        checkpoint: DownloadedModel = CheckpointFile.resolve(
+            settings.weights_path, model_downloader, settings.weights_license
         )
+        loaded: LoadedGraphs[ConfigurationT] = self.read_checkpoint(settings, checkpoint.path)
         exporter: OnnxExporter = OnnxExporter()
         graph_names: dict[str, str] = {}
         for graph in loaded.graphs:
@@ -117,6 +149,7 @@ class BackendLoader[ConfigurationT: "DataclassInstance"](ABC):
             backend=self.BACKEND,
             runtime=targets.runtime,
             graph_names=graph_names,
+            source_weights=checkpoint.path.name if checkpoint.weights is None else checkpoint.weights.name,
             configuration=dataclasses.asdict(loaded.configuration),
         ).write(directory)
 

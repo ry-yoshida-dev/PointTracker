@@ -1,10 +1,9 @@
 from dataclasses import dataclass, field
 
-import cv2
 import numpy as np
-from array_type import BoolArray, Float64Array, UInt8Array
-from color import ID2IntColor
-from numpy.typing import NDArray
+from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
+from color import ID2IntColor, RgbIntType
+from image_drawing import Canvas, ChannelOrder, LineStyle, OpenCVDrawer, PointStyle
 
 from ..frames import FrameInput, VideoFrames
 from ..result import PointTracks
@@ -18,7 +17,7 @@ class TrackRenderer:
     Each point keeps the color a renderer first gives its identifier, across frames and videos drawn by that
     renderer; colors are drawn at random, so other renderers give other colors. Occluded points are drawn as hollow
     circles when ``is_occluded_drawn`` holds; a trail joins the positions of the last frames where the point was
-    visible.
+    visible. Markers are drawn over every trail.
 
     Attributes
     ----------
@@ -78,46 +77,38 @@ class TrackRenderer:
         """
         if not 0 <= frame_index < tracks.frame_count:
             raise IndexError(f"frame_index must be in [0, {tracks.frame_count}). got {frame_index}")
-        canvas: UInt8Array = VideoFrames.to_rgb_pixels(frame).copy()
-        if (canvas.shape[1], canvas.shape[0]) != (tracks.image_size.width, tracks.image_size.height):
+        pixels: UInt8Array = VideoFrames.to_rgb_pixels(frame)
+        if (pixels.shape[1], pixels.shape[0]) != (tracks.image_size.width, tracks.image_size.height):
             raise ValueError(
                 f"the frame must be {tracks.image_size.width}x{tracks.image_size.height}. "
-                + f"got {canvas.shape[1]}x{canvas.shape[0]}"
+                + f"got {pixels.shape[1]}x{pixels.shape[0]}"
             )
         first: int = max(0, frame_index - self.trail_length)
-        for column, point_id in enumerate(tracks.point_ids):
-            color: tuple[int, int, int] = self._color(int(point_id))
-            self._draw_trail(
-                canvas,
-                tracks.coordinates[first : frame_index + 1, column],
-                tracks.is_visible[first : frame_index + 1, column],
-                color,
-            )
-            self._draw_marker(
-                canvas, tracks.coordinates[frame_index, column], bool(tracks.is_visible[frame_index, column]), color
-            )
-        return canvas
-
-    def _color(self, point_id: int) -> tuple[int, int, int]:
-        red, green, blue = self._colors.get_rgb_int_color(str(point_id))
-        return (int(red), int(green), int(blue))
-
-    def _draw_trail(
-        self, canvas: UInt8Array, coordinates: Float64Array, is_visible: BoolArray, color: tuple[int, int, int]
-    ) -> None:
-        visible: Float64Array = coordinates[is_visible]
-        if len(visible) < 2:
-            return
-        polyline: NDArray[np.int32] = np.rint(visible).astype(np.int32).reshape(-1, 1, 2)
-        cv2.polylines(
-            canvas, [polyline], isClosed=False, color=color, thickness=self.line_thickness, lineType=cv2.LINE_AA
+        coordinates: Float64Array = np.rint(tracks.coordinates[first : frame_index + 1])
+        is_visible: BoolArray = tracks.is_visible[first : frame_index + 1]
+        colors: UInt8Array = self._point_colors(tracks.point_ids)
+        # A trail of one position would be drawn as a dot.
+        trailed: Int64Array = np.flatnonzero(is_visible.sum(axis=0) >= 2)
+        canvas: Canvas[UInt8Array] = Canvas.open(pixels, channel_order=ChannelOrder.RGB, drawer=OpenCVDrawer())
+        canvas.draw_polylines(
+            [coordinates[is_visible[:, column], column] for column in trailed],
+            LineStyle(thickness=self.line_thickness),
+            colors=colors[trailed],
         )
+        is_visible_now: BoolArray = is_visible[-1]
+        if self.is_occluded_drawn:
+            canvas.draw_points(
+                coordinates[-1][~is_visible_now],
+                PointStyle(radius=float(self.point_radius), is_filled=False, thickness=self.line_thickness),
+                colors=colors[~is_visible_now],
+            )
+        canvas.draw_points(
+            coordinates[-1][is_visible_now],
+            PointStyle(radius=float(self.point_radius)),
+            colors=colors[is_visible_now],
+        )
+        return canvas.render()
 
-    def _draw_marker(
-        self, canvas: UInt8Array, coordinates: Float64Array, is_visible: bool, color: tuple[int, int, int]
-    ) -> None:
-        if bool(np.isnan(coordinates).any()) or not (is_visible or self.is_occluded_drawn):
-            return
-        center: tuple[int, int] = (int(round(float(coordinates[0]))), int(round(float(coordinates[1]))))
-        thickness: int = cv2.FILLED if is_visible else self.line_thickness
-        cv2.circle(canvas, center, self.point_radius, color, thickness=thickness, lineType=cv2.LINE_AA)
+    def _point_colors(self, point_ids: Int64Array) -> UInt8Array:
+        colors: list[RgbIntType] = [self._colors.get_rgb_int_color(str(point_id)) for point_id in point_ids]
+        return np.array(colors, dtype=np.uint8).reshape(-1, 3)

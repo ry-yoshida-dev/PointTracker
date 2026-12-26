@@ -24,5 +24,6 @@ one frame at a time. Both return `PointFrame`s and `PointTracks` that are the sa
 | [backends/](./backends/README.md) | The model families and their loaders. |
 | [graphs/](./graphs/README.md) | Checkpoint files, graph specifications, export targets and the export manifest. |
 | [resizing/](./resizing/README.md) | `ModelFrame`: frames resized for a model and coordinates mapped between frame and model. |
+| [weights/](./weights/README.md) | `TRACKER_WEIGHTS`, the `ModelCatalog` of every preset checkpoint: pinned files, licensing and origin. |
 | [visualization/](./visualization/README.md) | `TrackRenderer`: draws points and trails on a frame. |
 | [config/](./config/README.md) | YAML presets of every checkpoint. |

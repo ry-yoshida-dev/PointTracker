@@ -1,0 +1,184 @@
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import torch
+from file_downloader import CacheDirectory, DownloadError, FileDownloader, HuggingFaceSource
+from license_kit import (
+    UNDECLARED_LICENSE,
+    IntendedUse,
+    License,
+    Permission,
+    UseAssessment,
+    UsePolicy,
+    UseRestrictionError,
+)
+from model_downloader import DownloadedModel, ModelDownloader, ModelWeights, UnsafePickleError, WeightFormat
+
+from point_tracker import TRACKER_WEIGHTS
+from point_tracker.graphs import CheckpointFile
+
+CATALOG_PATH: str = "facebook/cotracker3/scaled_offline.pth"
+OTHER_PATH: str = "Someone/Trackers/folder/My Model.pth"
+COMMIT_HASH: re.Pattern[str] = re.compile(r"[0-9a-f]{40}")
+
+
+def use(*, is_commercial: bool) -> IntendedUse:
+    return IntendedUse(
+        is_commercial=is_commercial,
+        is_research_only=not is_commercial,
+        is_used_for_ai_training=False,
+        is_modified=False,
+        is_combined=True,
+        is_redistributed=False,
+        is_offered_over_network=False,
+    )
+
+
+COMMERCIAL: UsePolicy = UsePolicy(intended_use=use(is_commercial=True))
+
+
+class StubHub:
+    """Stands in for ``huggingface_hub.hf_hub_download``, giving one file and recording the requests."""
+
+    def __init__(self, file: Path) -> None:
+        self.file: Path = file
+        self.requests: list[tuple[object, object, object]] = []
+
+    def download(self, **keywords: object) -> str:
+        self.requests.append((keywords["repo_id"], keywords["filename"], keywords["revision"]))
+        return str(self.file)
+
+
+class CodeOnLoad:
+    def __reduce__(self) -> tuple[object, tuple[str]]:
+        return (print, ("code ran",))
+
+
+@pytest.fixture
+def hub(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> StubHub:
+    file = tmp_path / "checkpoint.pth"
+    torch.save({"weight": torch.zeros(2)}, file)
+    stub = StubHub(file)
+    monkeypatch.setattr("huggingface_hub.hf_hub_download", stub.download)
+    return stub
+
+
+def downloader(tmp_path: Path, use_policy: UsePolicy | None = None) -> ModelDownloader:
+    return ModelDownloader(
+        use_policy=use_policy, file_downloader=FileDownloader(cache=CacheDirectory(tmp_path / "cache"))
+    )
+
+
+def test_catalog_checkpoint_is_downloaded_as_declared(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    requested: list[ModelWeights] = []
+
+    def download(self: ModelDownloader, weights: ModelWeights) -> DownloadedModel:
+        requested.append(weights)
+        return DownloadedModel(path=tmp_path, companion_paths=(), directory=tmp_path, weights=weights, assessment=None)
+
+    monkeypatch.setattr(ModelDownloader, "download", download)
+    CheckpointFile.resolve(CATALOG_PATH, ModelDownloader())
+    assert requested == [TRACKER_WEIGHTS.get("cotracker3-scaled-offline")]
+
+
+def test_catalog_checkpoint_of_other_content_is_refused(hub: StubHub, tmp_path: Path) -> None:
+    with pytest.raises(DownloadError) as raised:
+        CheckpointFile.resolve(CATALOG_PATH, downloader(tmp_path))
+    assert any("local copy" in note for note in raised.value.__notes__)
+    assert {revision for *_, revision in hub.requests} == {"bf55ea50d4390e1820a267f131cd6587240fb2c5"}
+
+
+def test_catalog_checkpoint_declares_its_own_license(hub: StubHub, tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="weights_license is for other weights"):
+        CheckpointFile.resolve(CATALOG_PATH, downloader(tmp_path), License.MIT)
+    with pytest.raises(UseRestrictionError, match="CC BY-NC"):
+        CheckpointFile.resolve(CATALOG_PATH, downloader(tmp_path, COMMERCIAL))
+    assert not hub.requests
+
+
+def test_other_hub_file_keeps_loading_without_settings(hub: StubHub, tmp_path: Path) -> None:
+    model = CheckpointFile.resolve(OTHER_PATH, downloader(tmp_path))
+
+    assert model.path == hub.file and model.assessment is None
+    assert set(hub.requests) == {("Someone/Trackers", "folder/My Model.pth", "main")}
+
+
+def test_other_hub_file_is_checked_as_undeclared_or_by_its_license(hub: StubHub, tmp_path: Path) -> None:
+    with pytest.raises(UseRestrictionError) as raised:
+        CheckpointFile.resolve(OTHER_PATH, downloader(tmp_path, COMMERCIAL))
+    assert raised.value.assessment.licenses == frozenset({UNDECLARED_LICENSE})
+    assert not hub.requests
+    model = CheckpointFile.resolve(OTHER_PATH, downloader(tmp_path, COMMERCIAL), License.MIT)
+    assert model.assessment is not None and model.assessment.permission is Permission.ALLOWED
+
+
+def test_other_hub_file_running_code_is_refused(hub: StubHub, tmp_path: Path) -> None:
+    torch.save({"weight": CodeOnLoad()}, hub.file)
+
+    with pytest.raises(UnsafePickleError, match="print") as raised:
+        CheckpointFile.resolve(OTHER_PATH, downloader(tmp_path))
+    assert any("pickle_scanner" in note for note in raised.value.__notes__)
+
+
+def test_local_file_is_used_as_is(hub: StubHub, tmp_path: Path) -> None:
+    model = CheckpointFile.resolve(str(hub.file), downloader(tmp_path))
+
+    assert model.path == hub.file and model.weights is None
+    assert not hub.requests
+
+
+def test_local_file_goes_before_the_hub(hub: StubHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    local = tmp_path / CATALOG_PATH
+    local.parent.mkdir(parents=True)
+    local.write_bytes(b"")
+    monkeypatch.chdir(tmp_path)
+
+    model = CheckpointFile.resolve(CATALOG_PATH, downloader(tmp_path), License.MIT)
+    assert model.path.samefile(local)
+    assert not hub.requests
+
+
+@pytest.mark.parametrize("weights_path", ["missing.pth", "owner/missing.pth", "/missing/folder/file.pth"])
+def test_missing_file_is_rejected(weights_path: str) -> None:
+    with pytest.raises(FileNotFoundError, match="neither a local file"):
+        CheckpointFile.resolve(weights_path, ModelDownloader())
+
+
+@pytest.mark.parametrize("weights", TRACKER_WEIGHTS, ids=lambda weights: weights.name)
+def test_catalog_weights_are_pinned_and_scanned(weights: ModelWeights) -> None:
+    (source,) = weights.file.sources
+    assert isinstance(source, HuggingFaceSource) and COMMIT_HASH.fullmatch(source.revision)
+    assert weights.file.sha256 is not None and weights.file.size_bytes is not None
+    assert weights.weight_format is WeightFormat.PICKLE
+    assert UseAssessment.of(weights.license, use(is_commercial=False)).permission is Permission.ALLOWED
+
+
+def test_commercial_use_follows_the_license_and_training_data() -> None:
+    permissions = {
+        weights.name: UseAssessment.of(weights.license, use(is_commercial=True)).permission
+        for weights in TRACKER_WEIGHTS
+    }
+    assert {name for name, permission in permissions.items() if permission is Permission.ALLOWED} == {
+        "tapir-panning",
+        "alltracker-tiny-kubric",
+    }
+    assert {name for name, permission in permissions.items() if permission is Permission.PROHIBITED} == {
+        "cotracker3-scaled-offline",
+        "cotracker3-scaled-online",
+    }
+
+
+def test_importing_the_package_opens_no_connection() -> None:
+    script = """
+import socket
+
+def refuse(*arguments: object) -> None:
+    raise AssertionError("a connection was opened")
+
+socket.socket.connect = refuse
+import point_tracker
+"""
+    subprocess.run([sys.executable, "-c", script], check=True)

@@ -1,5 +1,7 @@
 from collections.abc import Sequence
 
+from license_kit import UseAssessment
+
 from .backends import StreamTrackingModel, VideoTrackingModel
 from .frames import FrameInput, VideoFrames
 from .options import TrackingDirection
@@ -22,6 +24,9 @@ class PointTracker:
     ----------
     settings : PointTrackerSettings
         Settings the tracker was built with.
+    use_assessment : UseAssessment | None
+        Assessment of the intended use of the weights, holding the requirements (attribution, notices) the use brings
+        into effect; None when the ``ModelDownloader`` the tracker was built with has no use policy.
     """
 
     def __init__(
@@ -43,6 +48,7 @@ class PointTracker:
             Model tracking streams; ``None`` for a backend that cannot stream.
         """
         self.settings: PointTrackerSettings = settings
+        self.use_assessment: UseAssessment | None = None
         self._video_model: VideoTrackingModel = video_model
         self._stream_model: StreamTrackingModel | None = stream_model
 

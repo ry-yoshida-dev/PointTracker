@@ -1,6 +1,7 @@
 point_tracker:
   backend: cotracker3
   weights_path: facebook/cotracker3/scaled_offline.pth
+  weights_license: null
   visibility_threshold: null
   frame_batch_size: 16
   point_batch_size: 256

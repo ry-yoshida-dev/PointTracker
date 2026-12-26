@@ -23,6 +23,9 @@ class TrackerExportManifest:
         Recorded name (file or Triton model) of each graph, by role.
     configuration : dict[str, object]
         JSON fields of the backend's model configuration.
+    source_weights : str | None
+        Checkpoint the export was made from, whose licensing applies to it: its name in ``TRACKER_WEIGHTS``, or a name
+        for messages when the catalog does not declare it; None for exports made before it was recorded.
 
     Raises
     ------
@@ -37,6 +40,7 @@ class TrackerExportManifest:
     runtime: RuntimeKind
     graph_names: dict[str, str]
     configuration: dict[str, object] = field(default_factory=dict[str, object])
+    source_weights: str | None = None
 
     def __post_init__(self) -> None:
         ExportManifestFile.require_graphs(self.runtime, self.graph_names)
@@ -80,6 +84,7 @@ class TrackerExportManifest:
             runtime=file.enum("runtime", RuntimeKind),
             graph_names=cls._string_mapping(file, "graph_names"),
             configuration=cls._object(file, "configuration"),
+            source_weights=file.string("source_weights") if file.has("source_weights") else None,
         )
 
     def configuration_file(self, directory: Path) -> ExportManifestFile:

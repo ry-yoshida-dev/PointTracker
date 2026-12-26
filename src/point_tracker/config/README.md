@@ -7,7 +7,8 @@ maps one-to-one onto the fields of `PointTrackerSettings` (enums written by valu
 `model_size` as nested sections, `null` for absent values), so it can be built with any dataclass builder such as
 `DictConfigHandler.build_dataclass(PointTrackerSettings, key="point_tracker")`. Presets load the checkpoint with
 PyTorch; to run with ONNX Runtime or Triton, export it, then set `runtime` and point `weights_path` at the export
-directory. `onnx_runtime` chooses the ONNX Runtime accelerator (`auto` follows `device`) and the options of each
+directory. `weights_license` is the SPDX identifier of the license of a checkpoint of your own, `null` for those of the
+presets, which declare theirs. `onnx_runtime` chooses the ONNX Runtime accelerator (`auto` follows `device`) and the options of each
 provider, e.g. `onnx_runtime.tensorrt.is_fp16_enabled`. AllTracker presets resize to the size of the authors' demo, which needs several GB per window on a CPU; set
 `model_size` (e.g. `{width: 512, height: 288}`) to trade accuracy for memory. A preset is a starting point to copy
 into an application config.
@@ -28,6 +29,7 @@ into an application config.
 point_tracker:
   backend: cotracker3
   weights_path: facebook/cotracker3/scaled_online.pth
+  weights_license: null
   visibility_threshold: null
   frame_batch_size: 16
   point_batch_size: 256

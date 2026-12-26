@@ -2,7 +2,7 @@
 
 ## Overview
 
-Drawing of tracking results over their frames.
+Drawing of tracking results over their frames, rasterized by `image_drawing`.
 
 ## Components
 

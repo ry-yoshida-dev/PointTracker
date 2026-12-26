@@ -1,6 +1,7 @@
 point_tracker:
   backend: tapnext
   weights_path: google/tapnet/bootstapnext.pth
+  weights_license: null
   visibility_threshold: null
   frame_batch_size: 16
   point_batch_size: 256

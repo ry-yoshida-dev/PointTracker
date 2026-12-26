@@ -1,6 +1,7 @@
 point_tracker:
   backend: tapir
   weights_path: google/tapnet/tapir_checkpoint_panning.pt
+  weights_license: null
   visibility_threshold: null
   frame_batch_size: 16
   point_batch_size: 256

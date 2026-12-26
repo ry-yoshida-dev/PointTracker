@@ -34,7 +34,9 @@ Releases are published to the [ry-yoshida-dev package index](https://ry-yoshida-
 which also serves the ry-yoshida-dev packages and the backend forks it depends on.
 
 Each backend extra installs a fork of the authors' code that splits the model into exportable graphs. The CoTracker3
-weights are licensed CC BY-NC 4.0 by their authors; tapnet is Apache 2.0 and AllTracker MIT.
+weights are licensed CC BY-NC 4.0 by their authors, the TAPIR and TAPNext weights Apache 2.0 and the AllTracker weights
+MIT; most were also trained on data whose terms are not established, as [weights](src/point_tracker/weights/README.md)
+tells.
 
 ## Usage
 
@@ -132,6 +134,39 @@ tracker = PointTrackerSettings(
     weights_path="aharley/alltracker/alltracker.pth",
     parameters=TrackingParameters(model_size=ImageSize(width=512, height=288)),
 ).build()
+```
+
+Every preset names a checkpoint of `TRACKER_WEIGHTS`, a [ModelDownloader](https://github.com/ry-yoshida-dev/ModelDownloader)
+catalog pinning each Hub file to a commit and a SHA-256 digest, with its licensing and origin. `weights_path` also takes
+a local file or any other `<owner>/<repository>/<file>` of the Hub, taken from `main` and not refreshed once cached.
+Every downloaded pickle is scanned before it is loaded. Give `build` a `ModelDownloader` to check an intended use before
+anything is downloaded, and to choose the token source, cache and offline mode:
+
+```python
+from license_kit import IntendedUse, License, UsePolicy
+from model_downloader import ModelDownloader
+
+use = IntendedUse(
+    is_commercial=True,
+    is_research_only=False,
+    is_used_for_ai_training=False,
+    is_modified=False,
+    is_combined=True,
+    is_redistributed=False,
+    is_offered_over_network=False,
+)
+downloader = ModelDownloader(use_policy=UsePolicy(intended_use=use))
+# Raises UseRestrictionError: CC BY-NC 4.0 prohibits commercial use.
+PointTrackerSettings(backend=TrackerBackend.COTRACKER3, weights_path="facebook/cotracker3/scaled_offline.pth").build(
+    downloader
+)
+
+# A checkpoint the catalog does not declare is checked against its weights_license, or as undeclared, every use
+# unspecified, which only a policy with is_unspecified_accepted=True accepts.
+tracker = PointTrackerSettings(
+    backend=TrackerBackend.COTRACKER3, weights_path="checkpoints/own.pth", weights_license=License.MIT
+).build(downloader)
+print(tracker.use_assessment)  # the requirements, such as attribution, the use brings into effect
 ```
 
 A command-line example that tracks and draws a video is in [examples/](examples/README.md).

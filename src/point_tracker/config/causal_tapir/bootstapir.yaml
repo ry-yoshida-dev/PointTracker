@@ -1,6 +1,7 @@
 point_tracker:
   backend: causal_tapir
   weights_path: google/tapnet/causal_bootstapir_checkpoint.pt
+  weights_license: null
   visibility_threshold: null
   frame_batch_size: 16
   point_batch_size: 256

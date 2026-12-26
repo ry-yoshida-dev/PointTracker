@@ -5,9 +5,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
+from model_downloader import ModelDownloader
 from PIL import Image
 
 from point_tracker import CoordinatesPointQuery, PointFrame, PointTrackerSettings, TrackerBackend
+from point_tracker.graphs import CheckpointFile
 
 from .sample_video import sample_video
 
@@ -19,10 +21,7 @@ pytestmark = pytest.mark.slow
 
 
 def hub_file(name: str) -> str:
-    import huggingface_hub
-
-    path: str = huggingface_hub.hf_hub_download("facebook/cotracker3", name)
-    return path
+    return str(CheckpointFile.resolve(f"facebook/cotracker3/{name}", ModelDownloader()).path)
 
 
 def test_offline_matches_the_authors_predictor(video_path: Path) -> None:
