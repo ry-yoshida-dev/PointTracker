@@ -1,11 +1,11 @@
 from dataclasses import dataclass
-from typing import ClassVar
 
 import torch
 from inference_engine import GraphRuntime
 
-from .recurrent_state import RecurrentState
-from .step_output import StepOutput
+from .recurrent_state import TapNextRecurrentState
+from .step_prediction import TapNextStepPrediction
+from .tensor_name import TapNextTensorName
 
 
 @dataclass(frozen=True, eq=False)
@@ -21,15 +21,12 @@ class TapNextGraphRuntimes:
         Probability mass of the coordinate head near each track.
     """
 
-    STEP_ROLE: ClassVar[str] = "step"
-    CERTAINTY_ROLE: ClassVar[str] = "certainty"
-
     step: GraphRuntime
     certainty: GraphRuntime
 
     def advance(
-        self, frame: torch.Tensor, query_points: torch.Tensor, frame_index: int, state: RecurrentState
-    ) -> tuple[StepOutput, RecurrentState]:
+        self, frame: torch.Tensor, query_points: torch.Tensor, frame_index: int, state: TapNextRecurrentState
+    ) -> tuple[TapNextStepPrediction, TapNextRecurrentState]:
         """
         Track the queries on the next frame.
 
@@ -42,45 +39,45 @@ class TapNextGraphRuntimes:
             (Q, 3).
         frame_index : int
             Index of the frame since the recurrence started; 0 resets it.
-        state : RecurrentState
+        state : TapNextRecurrentState
             State after the previous frame, zeros before frame 0.
 
         Returns
         -------
-        tuple[StepOutput, RecurrentState]
+        tuple[TapNextStepPrediction, TapNextRecurrentState]
             Predictions on the frame and the state after it.
         """
         outputs: dict[str, torch.Tensor] = self.step.run_tensors(
             {
-                "frame": frame,
-                "query_points": query_points,
-                "frame_index": torch.tensor(frame_index, dtype=torch.int64),
-                "video_recurrent_state": state.video_recurrent_state,
-                "video_convolution_state": state.video_convolution_state,
-                "query_recurrent_state": state.query_recurrent_state,
-                "query_convolution_state": state.query_convolution_state,
+                TapNextTensorName.FRAME: frame,
+                TapNextTensorName.QUERY_POINTS: query_points,
+                TapNextTensorName.FRAME_INDEX: torch.tensor(frame_index, dtype=torch.int64),
+                TapNextTensorName.VIDEO_RECURRENT_STATE: state.video_recurrent_state,
+                TapNextTensorName.VIDEO_CONVOLUTION_STATE: state.video_convolution_state,
+                TapNextTensorName.QUERY_RECURRENT_STATE: state.query_recurrent_state,
+                TapNextTensorName.QUERY_CONVOLUTION_STATE: state.query_convolution_state,
             }
         )
-        prediction: StepOutput = StepOutput(
-            tracks=outputs["tracks"],
-            track_logits=outputs["track_logits"],
-            visible_logits=outputs["visible_logits"],
+        prediction: TapNextStepPrediction = TapNextStepPrediction(
+            tracks=outputs[TapNextTensorName.TRACKS],
+            track_logits=outputs[TapNextTensorName.TRACK_LOGITS],
+            visible_logits=outputs[TapNextTensorName.VISIBLE_LOGITS],
         )
-        next_state: RecurrentState = RecurrentState(
-            video_recurrent_state=outputs["next_video_recurrent_state"],
-            video_convolution_state=outputs["next_video_convolution_state"],
-            query_recurrent_state=outputs["next_query_recurrent_state"],
-            query_convolution_state=outputs["next_query_convolution_state"],
+        next_state: TapNextRecurrentState = TapNextRecurrentState(
+            video_recurrent_state=outputs[TapNextTensorName.NEXT_VIDEO_RECURRENT_STATE],
+            video_convolution_state=outputs[TapNextTensorName.NEXT_VIDEO_CONVOLUTION_STATE],
+            query_recurrent_state=outputs[TapNextTensorName.NEXT_QUERY_RECURRENT_STATE],
+            query_convolution_state=outputs[TapNextTensorName.NEXT_QUERY_CONVOLUTION_STATE],
         )
         return prediction, next_state
 
-    def certainty_of(self, prediction: StepOutput) -> torch.Tensor:
+    def certainty_of(self, prediction: TapNextStepPrediction) -> torch.Tensor:
         """
         Measure how concentrated the coordinate head is around each track.
 
         Parameters
         ----------
-        prediction : StepOutput
+        prediction : TapNextStepPrediction
             Predictions on one frame.
 
         Returns
@@ -88,6 +85,6 @@ class TapNextGraphRuntimes:
         torch.Tensor
             Certainty in ``[0, 1]``, shape (Q,).
         """
-        return self.certainty.run_tensors({"tracks": prediction.tracks, "track_logits": prediction.track_logits})[
-            "certainty"
-        ]
+        return self.certainty.run_tensors(
+            {TapNextTensorName.TRACKS: prediction.tracks, TapNextTensorName.TRACK_LOGITS: prediction.track_logits}
+        )[TapNextTensorName.CERTAINTY]

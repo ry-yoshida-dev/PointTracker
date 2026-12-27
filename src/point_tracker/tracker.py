@@ -3,8 +3,8 @@ from collections.abc import Sequence
 from license_kit import UseAssessment
 
 from .backends import StreamTrackingModel, VideoTrackingModel
+from .direction import TrackingDirection
 from .frames import FrameInput, VideoFrames
-from .options import TrackingDirection
 from .queries import PointQuery
 from .result import PointTracks
 from .session import TrackingSession
@@ -45,7 +45,7 @@ class PointTracker:
         video_model : VideoTrackingModel
             Model tracking whole videos.
         stream_model : StreamTrackingModel | None
-            Model tracking streams; ``None`` for a backend that cannot stream.
+            Model tracking streams; ``None`` for a backend or checkpoint that cannot stream.
         """
         self.settings: PointTrackerSettings = settings
         self.use_assessment: UseAssessment | None = None

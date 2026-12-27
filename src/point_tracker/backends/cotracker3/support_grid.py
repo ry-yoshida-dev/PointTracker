@@ -6,7 +6,7 @@ from array_type import Float64Array
 
 
 @dataclass(frozen=True)
-class SupportGrid:
+class CoTracker3SupportGrid:
     """
     Regular grid of context points CoTracker3 tracks on the first frame next to the queried points.
 

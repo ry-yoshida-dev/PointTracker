@@ -10,9 +10,12 @@ Offline tracking replays the stream.
 
 | Component | Description |
 | --------- | ----------- |
-| [backend_loader.py](./backend_loader.py) | `CausalTapirBackendLoader`: loads a checkpoint or export as a streaming model and its replay. |
-| [configuration.py](./configuration.py) | `CausalTapirConfiguration`: model size and the shape of the causal history. |
-| [history.py](./history.py) | `CausalHistory`: query features and convolution histories of the points. |
-| [graph_runtimes.py](./graph_runtimes.py) | `CausalTapirGraphRuntimes`: query encoder and step. |
-| [stream_tracking_model.py](./stream_tracking_model.py) | `CausalTapirStreamTrackingModel`: starts streams. |
-| [stream_tracking_state.py](./stream_tracking_state.py) | `CausalTapirStreamTrackingState`: one step per frame over every point. |
+| [parameters.py](./parameters.py) | `CausalTapirParameters`: iterations, model size and point batch size of the settings. |
+| [loader.py](./loader.py) | `CausalTapirBackendLoader`: turns a checkpoint or export into the streaming model and its replay. |
+| [checkpoint_configuration.py](./checkpoint_configuration.py) | `CausalTapirCheckpointConfiguration`: model size, iterations and history shape of a checkpoint, saved with its exports. |
+| [graph_role.py](./graph_role.py) | `CausalTapirGraphRole`: names of the graphs a checkpoint is split into. |
+| [tensor_name.py](./tensor_name.py) | `CausalTapirTensorName`: names of the inputs and outputs of the graphs. |
+| [graph_runtimes.py](./graph_runtimes.py) | `CausalTapirGraphRuntimes`: calls the query encoder and the step of one frame. |
+| [history.py](./history.py) | `CausalTapirPointHistory`: features and convolution history kept of each point between frames. |
+| [stream_model.py](./stream_model.py) | `CausalTapirStreamTrackingModel`: starts streams. |
+| [stream_state.py](./stream_state.py) | `CausalTapirStreamTrackingState`: one stream, with one step per frame over every point. |

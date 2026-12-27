@@ -11,11 +11,15 @@ window late, and offline tracking replays the stream.
 
 | Component | Description |
 | --------- | ----------- |
-| [backend_loader.py](./backend_loader.py) | `CoTracker3BackendLoader`: loads a checkpoint or export and picks the offline or online model. |
-| [configuration.py](./configuration.py) | `CoTracker3Configuration`: window length, model size and refinement iterations kept in exports. |
-| [graph_runtimes.py](./graph_runtimes.py) | `CoTracker3GraphRuntimes`: frame encoder, track feature sampler and window refiner. |
-| [support_grid.py](./support_grid.py) | `SupportGrid`: context points tracked with the queries, offline and online. |
-| [video_tracking_model.py](./video_tracking_model.py) | `CoTracker3VideoTrackingModel`: the offline checkpoint over a whole video. |
-| [stream_tracking_model.py](./stream_tracking_model.py) | `CoTracker3StreamTrackingModel`: starts streams of the online checkpoint. |
-| [stream_tracking_state.py](./stream_tracking_state.py) | `CoTracker3StreamTrackingState`: sliding windows over pushed frames. |
-| [window_output.py](./window_output.py) | `WindowOutput`: refined tracks and logits of one window. |
+| [parameters.py](./parameters.py) | `CoTracker3Parameters`: iterations, support grid and frame batch size of the settings. |
+| [loader.py](./loader.py) | `CoTracker3BackendLoader`: turns an offline or online checkpoint or export into its models. |
+| [checkpoint_configuration.py](./checkpoint_configuration.py) | `CoTracker3CheckpointConfiguration`: window length, model size and iterations of a checkpoint, saved with its exports. |
+| [graph_role.py](./graph_role.py) | `CoTracker3GraphRole`: names of the graphs a checkpoint is split into. |
+| [tensor_name.py](./tensor_name.py) | `CoTracker3TensorName`: names of the inputs and outputs of the graphs. |
+| [graph_runtimes.py](./graph_runtimes.py) | `CoTracker3GraphRuntimes`: calls the frame encoder, track feature sampler and window refiner. |
+| [model_frame.py](./model_frame.py) | `CoTracker3ModelFrame`: frames resized as CoTracker3 takes them. |
+| [support_grid.py](./support_grid.py) | `CoTracker3SupportGrid`: context points tracked next to the queried ones. |
+| [window_tracks.py](./window_tracks.py) | `CoTracker3WindowTracks`: refined tracks and logits of one sliding window. |
+| [video_model.py](./video_model.py) | `CoTracker3VideoTrackingModel`: the offline checkpoint over a whole video. |
+| [stream_model.py](./stream_model.py) | `CoTracker3StreamTrackingModel`: starts streams of the online checkpoint. |
+| [stream_state.py](./stream_state.py) | `CoTracker3StreamTrackingState`: one stream, with windows sliding over its frames. |

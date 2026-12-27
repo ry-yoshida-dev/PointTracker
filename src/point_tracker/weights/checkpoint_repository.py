@@ -4,6 +4,8 @@ from file_downloader import HuggingFaceSource, RemoteFile
 from license_kit import DatasetTerms, LicenseExpression, WorkOrigin
 from model_downloader import ModelWeights, WeightFormat
 
+from .checkpoint import TrackerCheckpoint
+
 
 @dataclass(frozen=True, kw_only=True)
 class CheckpointRepository:
@@ -23,7 +25,7 @@ class CheckpointRepository:
 
     def weights(
         self,
-        name: str,
+        checkpoint: TrackerCheckpoint,
         *,
         filename: str,
         sha256: str,
@@ -37,7 +39,7 @@ class CheckpointRepository:
 
         Parameters
         ----------
-        name : str
+        checkpoint : TrackerCheckpoint
             Name of the weights in the catalog.
         filename : str
             Checkpoint file at the root of the repository, pickled by ``torch.save``.
@@ -61,10 +63,10 @@ class CheckpointRepository:
         Raises
         ------
         ValueError
-            If the repository id, ``filename``, ``sha256`` or ``name`` is invalid.
+            If the repository id, ``filename``, or ``sha256`` is invalid.
         """
         return ModelWeights(
-            name=name,
+            name=checkpoint.value,
             file=RemoteFile(
                 filename=filename,
                 sources=(

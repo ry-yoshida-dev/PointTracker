@@ -8,4 +8,4 @@ Drawing of tracking results over their frames, rasterized by `image_drawing`.
 
 | Component | Description |
 | --------- | ----------- |
-| [track_renderer.py](./track_renderer.py) | `TrackRenderer`: points and trails, one color per point identifier. |
+| [renderer.py](./renderer.py) | `TrackRenderer`: points and trails, one color per point identifier. |

@@ -9,7 +9,8 @@ positions (before the query frame when tracking forward only, or before a point 
 
 | Component | Description |
 | --------- | ----------- |
-| [point_tracks.py](./point_tracks.py) | `PointTracks`: every point on every frame of a video. |
-| [point_frame.py](./point_frame.py) | `PointFrame`: every point on one frame. |
-| [point_trajectory.py](./point_trajectory.py) | `PointTrajectory`: one point on every frame. |
-| [track_estimate.py](./track_estimate.py) | `TrackEstimate`: what a model estimates on consecutive frames, before point identifiers. |
+| [tracks.py](./tracks.py) | `PointTracks`: every point on every frame of a video. |
+| [frame.py](./frame.py) | `PointFrame`: every point on one frame. |
+| [trajectory.py](./trajectory.py) | `PointTrajectory`: one point on every frame. |
+| [positions.py](./positions.py) | `PointPositions`: what `PointFrame` and `PointTrajectory` share: visibility and conversion to `Points2D`. |
+| [estimate.py](./estimate.py) | `TrackEstimate`: what a model estimates on consecutive frames, before point identifiers. |

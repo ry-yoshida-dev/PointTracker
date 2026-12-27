@@ -3,8 +3,8 @@ from dataclasses import dataclass
 import numpy as np
 from array_type import Float64Array
 from geometry import Points2D
+from image_size import ImageSize
 
-from ...image_size import ImageSize
 from ..point_query import PointQuery
 
 

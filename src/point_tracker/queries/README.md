@@ -12,8 +12,8 @@ query frames, as backends receive them. Subclass `PointQuery` to select points a
 | --------- | ----------- |
 | [point_query.py](./point_query.py) | `PointQuery`: base of every query type. |
 | [point_queries/](./point_queries/README.md) | Coordinates, grid, mask and dense queries. |
-| [grid_layout.py](./grid_layout.py) | `GridLayout`: spacing and margin of the grid and mask queries. |
-| [query_points.py](./query_points.py) | `QueryPoints`: resolved points with their query frames. |
+| [grid_layout.py](./grid_layout.py) | `GridLayout`: spacing and margin of the grid, mask and dense queries. |
+| [points.py](./points.py) | `QueryPoints`: resolved points with their query frames. |
 
 ## Examples
 

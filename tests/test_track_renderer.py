@@ -2,6 +2,9 @@ import numpy as np
 import pytest
 from array_type import BoolArray, Float64Array, UInt8Array
 from image_container import ChannelOrder, ImageContainer
+from image_container.containers.array.container import ArrayImageContainer
+from image_container.containers.pil.container import PILImageContainer
+from image_container.containers.tensor.container import TensorImageContainer
 from PIL import Image
 
 from point_tracker import ImageSize, PointTracks, TrackRenderer
@@ -91,7 +94,7 @@ def test_tracks_without_points_leave_the_frame() -> None:
 def test_point_keeps_its_color_on_every_frame_and_input() -> None:
     renderer: TrackRenderer = TrackRenderer()
     tracks: PointTracks = moving_point([True] * 4)
-    bgr = ImageContainer.register(
+    bgr: ArrayImageContainer | PILImageContainer | TensorImageContainer = ImageContainer.register(
         image=np.zeros((SIZE.height, SIZE.width, 3), dtype=np.uint8), channel_order=ChannelOrder.BGR
     )
 

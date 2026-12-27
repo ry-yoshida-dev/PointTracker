@@ -1,3 +1,3 @@
-from .backend_loader import TapNextBackendLoader
+from .parameters import TapNextParameters
 
-__all__ = ["TapNextBackendLoader"]
+__all__ = ["TapNextParameters"]

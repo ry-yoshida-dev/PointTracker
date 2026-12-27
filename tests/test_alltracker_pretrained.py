@@ -10,20 +10,21 @@ from typing import TYPE_CHECKING, cast
 import numpy as np
 import pytest
 import torch
+from alltracker.nets.alltracker import Net
 from model_downloader import ModelDownloader
 from PIL import Image
 
 from point_tracker import (
     CoordinatesPointQuery,
-    ImageSize,
     PointFrame,
     PointTrackerSettings,
     PointTracks,
     TrackerBackend,
-    TrackingParameters,
+    TrackingSession,
+    TrackingStream,
     VideoFrames,
 )
-from point_tracker.graphs import CheckpointFile
+from point_tracker.weights import CheckpointFile
 
 from .sample_video import sample_video
 
@@ -51,7 +52,7 @@ def upstream_tracks(
     """Read the authors' dense tracks of a query frame, composed as their demo does, at whole-pixel points."""
     from alltracker.nets.alltracker import Net
 
-    network = Net(16)  # type: ignore[no-untyped-call]
+    network: Net = Net(16)  # type: ignore[no-untyped-call]
     loaded: dict[str, dict[str, torch.Tensor]] = torch.load(checkpoint_path(), map_location="cpu", weights_only=True)
     network.load_state_dict(loaded["model"])
     network.eval()
@@ -62,8 +63,8 @@ def upstream_tracks(
         backward_flows, backward_visconfs = sliding(network, frames[: query_frame + 1].flip(0))
         flows = torch.cat([backward_flows.flip(0)[:-1], flows])
         visconfs = torch.cat([backward_visconfs.flip(0)[:-1], visconfs])
-    columns = [int(x) for x, _ in points]
-    rows = [int(y) for _, y in points]
+    columns: list[int] = [int(x) for x, _ in points]
+    rows: list[int] = [int(y) for _, y in points]
     displacement: np.ndarray = flows[:, :, rows, columns].transpose(1, 2).double().numpy()
     scores: np.ndarray = (visconfs[:, 0, rows, columns] * visconfs[:, 1, rows, columns]).double().numpy()
     del network
@@ -75,7 +76,7 @@ def sliding(network: "Net", clip: torch.Tensor) -> tuple[torch.Tensor, torch.Ten
     """Run the authors' sliding-window inference: flows (T, 2, H, W) and visibility-confidence (T, 2, H, W)."""
     with torch.no_grad():
         result: object = network.forward_sliding(clip[None], iters=4)  # type: ignore[no-untyped-call]
-    outputs = cast("tuple[torch.Tensor, ...]", result)
+    outputs: tuple[torch.Tensor, ...] = cast("tuple[torch.Tensor, ...]", result)
     return outputs[0][0], outputs[1][0]
 
 
@@ -88,7 +89,7 @@ def build_tracker() -> "PointTrackerSettings":
     return PointTrackerSettings(
         backend=TrackerBackend.ALLTRACKER,
         weights_path=str(checkpoint_path()),
-        parameters=TrackingParameters(model_size=ImageSize(width=FRAME_SIZE[0], height=FRAME_SIZE[1])),
+        parameters={"model_size": {"width": FRAME_SIZE[0], "height": FRAME_SIZE[1]}},
     )
 
 
@@ -97,7 +98,7 @@ def test_offline_matches_the_authors_demo(video_path: Path) -> None:
     expected_first, first_scores = upstream_tracks(video, 0, POINTS)
     expected_late, late_scores = upstream_tracks(video, LATE_FRAME, LATE_POINTS)
 
-    session = build_tracker().build().start_session(video)
+    session: TrackingSession = build_tracker().build().start_session(video)
     session.add_points(0, CoordinatesPointQuery.from_coordinates(POINTS))
     session.add_points(LATE_FRAME, CoordinatesPointQuery.from_coordinates(LATE_POINTS))
     tracks: PointTracks = session.track()
@@ -114,7 +115,7 @@ def test_stream_matches_the_authors_demo(video_path: Path) -> None:
     video: VideoFrames = sample_video(video_path, FRAME_SIZE, FRAME_COUNT)
     expected, _ = upstream_tracks(video, 0, POINTS)
 
-    stream = build_tracker().build().start_stream()
+    stream: TrackingStream = build_tracker().build().start_stream()
     settled: list[PointFrame] = list(
         stream.push(Image.fromarray(video.pixels[0]), CoordinatesPointQuery.from_coordinates(POINTS))
     )

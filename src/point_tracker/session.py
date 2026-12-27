@@ -1,10 +1,10 @@
 import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array
+from image_size import ImageSize
 
 from .backends import VideoTrackingModel
+from .direction import TrackingDirection
 from .frames import VideoFrames
-from .image_size import ImageSize
-from .options import TrackingDirection
 from .queries import PointQuery, QueryPoints
 from .result import PointTracks, TrackEstimate
 

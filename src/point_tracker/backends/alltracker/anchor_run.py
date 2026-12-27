@@ -2,14 +2,14 @@ import torch
 import torch.nn.functional as functional
 from array_type import Float64Array
 
-from ...frames import FrameWindow
 from ...result import TrackEstimate
-from .configuration import AllTrackerConfiguration
+from ..frame_window import FrameWindow
+from .checkpoint_configuration import AllTrackerCheckpointConfiguration
 from .graph_runtimes import AllTrackerGraphRuntimes
-from .refined_window import RefinedWindow
+from .window_flows import AllTrackerWindowFlows
 
 
-class AnchorRun:
+class AllTrackerAnchorRun:
     """
     Points of one anchor frame tracked over the frames that follow it, window by window.
 
@@ -22,7 +22,7 @@ class AnchorRun:
     def __init__(
         self,
         graphs: AllTrackerGraphRuntimes,
-        configuration: AllTrackerConfiguration,
+        configuration: AllTrackerCheckpointConfiguration,
         anchor_feature_map: torch.Tensor,
         points: Float64Array,
     ) -> None:
@@ -33,7 +33,7 @@ class AnchorRun:
         ----------
         graphs : AllTrackerGraphRuntimes
             Graphs of the checkpoint.
-        configuration : AllTrackerConfiguration
+        configuration : AllTrackerCheckpointConfiguration
             Configuration of the checkpoint.
         anchor_feature_map : torch.Tensor
             Feature map of the anchor frame, shape (C, h, w); push it as the first frame too.
@@ -41,13 +41,13 @@ class AnchorRun:
             ``(x, y)`` padded model coordinates of the points on the anchor frame, shape (M, 2).
         """
         self._graphs: AllTrackerGraphRuntimes = graphs
-        self._configuration: AllTrackerConfiguration = configuration
+        self._configuration: AllTrackerCheckpointConfiguration = configuration
         self._window: FrameWindow[torch.Tensor] = FrameWindow(
             configuration.window_frame_count, configuration.window_step
         )
         self._anchor: torch.Tensor = anchor_feature_map
         self._points: Float64Array = points
-        self._previous: RefinedWindow | None = None
+        self._previous: AllTrackerWindowFlows | None = None
         self._produced: int = 0
 
     @property
@@ -111,7 +111,9 @@ class AnchorRun:
 
     def _refine_window(self) -> TrackEstimate:
         start, feature_maps = self._window.take()
-        refined: RefinedWindow = self._graphs.refine(self._anchor, torch.stack(feature_maps), *self._initial_state())
+        refined: AllTrackerWindowFlows = self._graphs.refine(
+            self._anchor, torch.stack(feature_maps), *self._initial_state()
+        )
         self._previous = refined
         first_new: int = self._produced
         self._produced = start + self._configuration.window_frame_count
@@ -120,7 +122,7 @@ class AnchorRun:
 
     def _initial_state(self) -> tuple[torch.Tensor, torch.Tensor]:
         window, step = self._configuration.window_frame_count, self._configuration.window_step
-        previous: RefinedWindow | None = self._previous
+        previous: AllTrackerWindowFlows | None = self._previous
         if previous is None:
             shape: tuple[int, ...] = (window, 2, *self._anchor.shape[1:])
             return torch.zeros(shape), torch.zeros(shape)
@@ -133,7 +135,7 @@ class AnchorRun:
             torch.cat([previous.coarse_logits[kept], previous.coarse_logits[last].expand(repeated, -1, -1, -1)]),
         )
 
-    def _sampled(self, first_frame: int, refined: RefinedWindow, rows: slice) -> TrackEstimate:
+    def _sampled(self, first_frame: int, refined: AllTrackerWindowFlows, rows: slice) -> TrackEstimate:
         flows: torch.Tensor = refined.flows[rows]
         height, width = flows.shape[2], flows.shape[3]
         points: torch.Tensor = torch.from_numpy(self._points).float()

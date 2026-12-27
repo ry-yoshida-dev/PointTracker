@@ -1,9 +1,9 @@
 import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
+from image_size import ImageSize
 
 from .backends import StreamTrackingState
 from .frames import FrameInput, VideoFrames
-from .image_size import ImageSize
 from .queries import PointQuery
 from .result import PointFrame, TrackEstimate
 
@@ -134,7 +134,7 @@ class TrackingStream:
         self._point_ids.extend(range(first_id, first_id + len(coordinates)))
         self._query_frame_indices.extend([self._frame_count] * len(coordinates))
         self._frame_count += 1
-        return self._frames_of(estimate)
+        return self._frames_of(estimate, frame_size)
 
     def finish(self) -> tuple[PointFrame, ...]:
         """
@@ -153,14 +153,13 @@ class TrackingStream:
         if self._is_finished:
             raise ValueError("the stream is finished.")
         self._is_finished = True
-        return self._frames_of(self._state.finish())
+        if self._image_size is None:
+            return ()
+        return self._frames_of(self._state.finish(), self._image_size)
 
-    def _frames_of(self, estimate: TrackEstimate) -> tuple[PointFrame, ...]:
+    def _frames_of(self, estimate: TrackEstimate, image_size: ImageSize) -> tuple[PointFrame, ...]:
         if not estimate.frame_count:
             return ()
-        image_size: ImageSize | None = self._image_size
-        if image_size is None:
-            raise RuntimeError("the model settled frames before the first frame.")
         point_ids: Int64Array = np.array(self._point_ids[: estimate.point_count], dtype=np.int64)
         is_visible: BoolArray = estimate.is_visible(self._visibility_threshold)
         return tuple(

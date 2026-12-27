@@ -1,6 +1,6 @@
 import pytest
 
-from point_tracker.frames import FrameWindow
+from point_tracker.backends.frame_window import FrameWindow
 
 
 def test_window_slides_by_its_step_and_pads_with_the_newest_item() -> None:

@@ -1,8 +1,10 @@
 from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
+from image_size import ImageSize
 from inference_engine import (
     CoreMLOptions,
     CudaOptions,
     Device,
+    GraphExportSettings,
     OnnxAccelerator,
     OnnxExecutionProvider,
     OnnxRuntimeOptions,
@@ -13,11 +15,20 @@ from inference_engine import (
     TritonProtocol,
 )
 
-from .backends import StreamTrackingModel, StreamTrackingState, VideoTrackingModel
+from .backends import (
+    AllTrackerParameters,
+    CausalTapirParameters,
+    CoTracker3Parameters,
+    RequestedModelSize,
+    StreamTrackingModel,
+    StreamTrackingState,
+    TapirParameters,
+    TapNextParameters,
+    TrackerBackend,
+    VideoTrackingModel,
+)
+from .direction import TrackingDirection
 from .frames import FrameInput, VideoFrames
-from .image_size import ImageSize
-from .options import TrackerBackend, TrackingDirection, TrackingParameter
-from .parameters import TrackingParameters
 from .queries import (
     CoordinatesPointQuery,
     DensePointQuery,
@@ -33,11 +44,14 @@ from .settings import PointTrackerSettings
 from .stream import TrackingStream
 from .tracker import PointTracker
 from .visualization import TrackRenderer
-from .weights import TRACKER_WEIGHTS
+from .weights import TRACKER_WEIGHTS, TrackerCheckpoint
 
 __all__ = [
     "TRACKER_WEIGHTS",
+    "AllTrackerParameters",
     "BoolArray",
+    "CausalTapirParameters",
+    "CoTracker3Parameters",
     "CoordinatesPointQuery",
     "CoreMLOptions",
     "CudaOptions",
@@ -45,6 +59,7 @@ __all__ = [
     "Device",
     "Float64Array",
     "FrameInput",
+    "GraphExportSettings",
     "GridLayout",
     "GridPointQuery",
     "ImageSize",
@@ -61,16 +76,18 @@ __all__ = [
     "PointTrajectory",
     "Precision",
     "QueryPoints",
+    "RequestedModelSize",
     "RuntimeKind",
     "StreamTrackingModel",
     "StreamTrackingState",
     "TensorRTOptions",
+    "TapNextParameters",
+    "TapirParameters",
     "TrackEstimate",
     "TrackRenderer",
+    "TrackerCheckpoint",
     "TrackerBackend",
     "TrackingDirection",
-    "TrackingParameter",
-    "TrackingParameters",
     "TrackingSession",
     "TrackingStream",
     "TritonModelConfig",

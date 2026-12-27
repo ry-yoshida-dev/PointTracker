@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from array_type import Float64Array, UInt8Array
 from PIL import Image
 
 from point_tracker import (
@@ -18,8 +19,8 @@ def tracks_of(tracker: PointTracker, frames: VideoFrames) -> PointTracks:
 
 
 def test_select_and_frames(tracker: PointTracker, frames: VideoFrames) -> None:
-    tracks = tracks_of(tracker, frames)
-    selected = tracks.select(np.array([1]))
+    tracks: PointTracks = tracks_of(tracker, frames)
+    selected: PointTracks = tracks.select(np.array([1]))
     np.testing.assert_array_equal(selected.point_ids, [1])
     assert len(list(tracks)) == len(frames)
     assert tracks.frame(2).visible().point_ids.tolist() == [0, 1]
@@ -30,7 +31,7 @@ def test_select_and_frames(tracker: PointTracker, frames: VideoFrames) -> None:
 
 
 def test_points_conversion(tracker: PointTracker, frames: VideoFrames) -> None:
-    tracks = tracks_of(tracker, frames)
+    tracks: PointTracks = tracks_of(tracker, frames)
     np.testing.assert_allclose(tracks.frame(1).to_points().value, [[5.0, 5.0], [8.0, 20.0]])
     assert len(tracks.trajectory(0).to_points()) == len(frames)
 
@@ -48,15 +49,15 @@ def test_visible_point_needs_coordinates(frames: VideoFrames) -> None:
 
 
 def test_renderer_draws_visible_points(tracker: PointTracker, frames: VideoFrames) -> None:
-    tracks = tracks_of(tracker, frames)
-    blank = np.zeros_like(frames.pixels)
-    drawing = TrackRenderer(trail_length=3).render(Image.fromarray(blank[0]), tracks, 3)
+    tracks: PointTracks = tracks_of(tracker, frames)
+    blank: UInt8Array = np.zeros_like(frames.pixels)
+    drawing: UInt8Array = TrackRenderer(trail_length=3).render(Image.fromarray(blank[0]), tracks, 3)
     assert drawing.any()
     assert not blank.any()
 
 
 def estimate_of(first_frame_index: int, x: list[list[float]]) -> TrackEstimate:
-    values = np.array(x)
+    values: Float64Array = np.array(x)
     return TrackEstimate(
         first_frame_index=first_frame_index,
         coordinates=np.repeat(values[..., None], 2, axis=2),
@@ -65,7 +66,7 @@ def estimate_of(first_frame_index: int, x: list[list[float]]) -> TrackEstimate:
 
 
 def test_concatenate_pads_points_missing_from_early_estimates() -> None:
-    joined = TrackEstimate.concatenate(
+    joined: TrackEstimate = TrackEstimate.concatenate(
         [estimate_of(2, [[1.0]]), TrackEstimate.untracked(3, 0, 1), estimate_of(3, [[2.0, 3.0]])],
         first_frame_index=0,
         point_count=2,
@@ -78,7 +79,7 @@ def test_concatenate_pads_points_missing_from_early_estimates() -> None:
 
 
 def test_concatenate_of_nothing_is_empty() -> None:
-    empty = TrackEstimate.concatenate([], first_frame_index=4, point_count=3)
+    empty: TrackEstimate = TrackEstimate.concatenate([], first_frame_index=4, point_count=3)
 
     assert (empty.first_frame_index, empty.frame_count, empty.point_count) == (4, 0, 3)
 
@@ -91,11 +92,11 @@ def test_concatenate_rejects_gaps_and_extra_points() -> None:
 
 
 def test_with_backward_fills_frames_before_each_query_frame() -> None:
-    forward = estimate_of(0, [[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])
+    forward: TrackEstimate = estimate_of(0, [[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])
     # The reversed run holds point 1 only; its row r is frame 2 - r.
-    backward = estimate_of(0, [[20.0], [21.0], [22.0]])
+    backward: TrackEstimate = estimate_of(0, [[20.0], [21.0], [22.0]])
 
-    joined = forward.with_backward(backward, columns=np.array([1]), query_frame_indices=np.array([2]))
+    joined: TrackEstimate = forward.with_backward(backward, columns=np.array([1]), query_frame_indices=np.array([2]))
 
     np.testing.assert_array_equal(joined.coordinates[..., 0], [[0.0, 22.0], [1.0, 21.0], [2.0, 2.0]])
     with pytest.raises(ValueError, match="backward"):
@@ -103,7 +104,7 @@ def test_with_backward_fills_frames_before_each_query_frame() -> None:
 
 
 def test_select_rejects_repeated_points(tracker: PointTracker, frames: VideoFrames) -> None:
-    tracks = tracks_of(tracker, frames)
+    tracks: PointTracks = tracks_of(tracker, frames)
 
     np.testing.assert_array_equal(tracks.select(np.array([1, 0])).point_ids, [1, 0])
     with pytest.raises(ValueError):
@@ -121,7 +122,7 @@ def test_from_frames_gives_late_points_no_position(frames: VideoFrames) -> None:
             image_size=frames.image_size,
         )
 
-    tracks = PointTracks.from_frames([frame_of(0, 1), frame_of(1, 2)], np.array([0, 1]))
+    tracks: PointTracks = PointTracks.from_frames([frame_of(0, 1), frame_of(1, 2)], np.array([0, 1]))
 
     np.testing.assert_array_equal(tracks.coordinates[:, 0, 0], [0.0, 1.0])
     assert bool(np.isnan(tracks.coordinates[0, 1]).all()) and not bool(tracks.is_visible[0, 1])

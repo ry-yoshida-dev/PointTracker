@@ -1,3 +1,3 @@
-from .track_renderer import TrackRenderer
+from .renderer import TrackRenderer
 
 __all__ = ["TrackRenderer"]

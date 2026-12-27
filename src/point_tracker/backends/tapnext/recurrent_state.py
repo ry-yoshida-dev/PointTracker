@@ -2,11 +2,11 @@ from dataclasses import dataclass
 
 import torch
 
-from .configuration import TapNextConfiguration
+from .checkpoint_configuration import TapNextCheckpointConfiguration
 
 
 @dataclass(frozen=True, eq=False)
-class RecurrentState:
+class TapNextRecurrentState:
     """
     Recurrent state TAPNext carries from one frame to the next, tokens first.
 
@@ -28,51 +28,51 @@ class RecurrentState:
     query_convolution_state: torch.Tensor
 
     @classmethod
-    def zeros(cls, configuration: TapNextConfiguration, query_count: int) -> "RecurrentState":
+    def zeros(cls, configuration: TapNextCheckpointConfiguration, query_count: int) -> "TapNextRecurrentState":
         """
         Build the state before the first frame.
 
         Parameters
         ----------
-        configuration : TapNextConfiguration
+        configuration : TapNextCheckpointConfiguration
             Configuration of the checkpoint.
         query_count : int
             Number of queries.
 
         Returns
         -------
-        RecurrentState
+        TapNextRecurrentState
             All-zero state.
         """
         recurrent, convolution = cls._zero_tokens(configuration, configuration.patch_count)
         query_recurrent, query_convolution = cls._zero_tokens(configuration, query_count)
         return cls(recurrent, convolution, query_recurrent, query_convolution)
 
-    def with_new_queries(self, configuration: TapNextConfiguration, query_count: int) -> "RecurrentState":
+    def with_new_queries(self, query_count: int) -> "TapNextRecurrentState":
         """
         Append zero states of new queries.
 
         Parameters
         ----------
-        configuration : TapNextConfiguration
-            Configuration of the checkpoint.
         query_count : int
             Number of new queries.
 
         Returns
         -------
-        RecurrentState
+        TapNextRecurrentState
             The state with ``query_count`` more query rows, all zeros.
         """
-        recurrent, convolution = self._zero_tokens(configuration, query_count)
-        return RecurrentState(
+        recurrent, convolution = self.query_recurrent_state, self.query_convolution_state
+        return TapNextRecurrentState(
             self.video_recurrent_state,
             self.video_convolution_state,
-            torch.cat([self.query_recurrent_state, recurrent.to(self.query_recurrent_state)]),
-            torch.cat([self.query_convolution_state, convolution.to(self.query_convolution_state)]),
+            torch.cat([recurrent, recurrent.new_zeros(query_count, *recurrent.shape[1:])]),
+            torch.cat([convolution, convolution.new_zeros(query_count, *convolution.shape[1:])]),
         )
 
     @staticmethod
-    def _zero_tokens(configuration: TapNextConfiguration, token_count: int) -> tuple[torch.Tensor, torch.Tensor]:
+    def _zero_tokens(
+        configuration: TapNextCheckpointConfiguration, token_count: int
+    ) -> tuple[torch.Tensor, torch.Tensor]:
         depth, history, width = configuration.depth, configuration.convolution_history, configuration.lru_width
         return torch.zeros(token_count, depth, width), torch.zeros(token_count, depth, history, width)

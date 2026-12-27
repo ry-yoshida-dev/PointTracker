@@ -8,7 +8,7 @@ any frame and tracked forward or in both directions, or causally as a stream tha
 returns each frame once it has settled. Every backend returns the same `PointTracks` of coordinates and visibility,
 convertible to `geometry.Points2D`. Models are swapped by configuration only, through `PointTrackerSettings` or a YAML
 preset under [config/](src/point_tracker/config/README.md), and run on PyTorch, or on ONNX Runtime or a Triton
-Inference Server after `export_onnx` or `export_triton`, with the same code and results.
+Inference Server after `export`, with the same code and results.
 
 | Backend | Models | Presets | Offline | Stream |
 | ------- | ------ | ------- | ------- | ------ |
@@ -100,10 +100,17 @@ Export once, then track with ONNX Runtime or Triton:
 import dataclasses
 from pathlib import Path
 
-from point_tracker import Device, OnnxAccelerator, OnnxRuntimeOptions, RuntimeKind, TensorRTOptions
+from point_tracker import (
+    Device,
+    GraphExportSettings,
+    OnnxAccelerator,
+    OnnxRuntimeOptions,
+    RuntimeKind,
+    TensorRTOptions,
+)
 
 settings = PointTrackerSettings(backend=TrackerBackend.COTRACKER3, weights_path="facebook/cotracker3/scaled_online.pth")
-settings.export_onnx(Path("exports/cotracker3_online"))
+settings.export(Path("exports/cotracker3_online"))
 tracker = dataclasses.replace(settings, weights_path="exports/cotracker3_online", runtime=RuntimeKind.ONNX).build()
 
 # TensorRT with float16 kernels, its engines cached across runs
@@ -118,21 +125,20 @@ tracker = dataclasses.replace(
     ),
 ).build()
 
-settings.export_triton(Path("exports/cotracker3_triton"))
+settings.export(Path("exports/cotracker3_triton"), GraphExportSettings(runtime=RuntimeKind.TRITON))
 # tritonserver --model-repository=exports/cotracker3_triton/model_repository
 tracker = dataclasses.replace(settings, weights_path="exports/cotracker3_triton", runtime=RuntimeKind.TRITON).build()
 ```
 
-Backends with a model size (TAPIR, causal TAPIR, TAPNext, AllTracker) take it from `TrackingParameters`; a
-backend refuses to build with an override its model cannot apply:
+`parameters` holds what only the chosen backend has, as the fields of its parameter dataclass
+(`TrackerBackend.parameters_type`): iterations, support grid, model size or batch sizes. Settings refuse a parameter the
+backend does not have:
 
 ```python
-from point_tracker import ImageSize, TrackingParameters
-
 tracker = PointTrackerSettings(
     backend=TrackerBackend.ALLTRACKER,
     weights_path="aharley/alltracker/alltracker.pth",
-    parameters=TrackingParameters(model_size=ImageSize(width=512, height=288)),
+    parameters={"model_size": {"width": 512, "height": 288}},
 ).build()
 ```
 

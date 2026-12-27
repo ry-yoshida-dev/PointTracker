@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from array_type import BoolArray, Float64Array
 from geometry import Box2D, Box2DFormat
 from image_container import BinaryImage
 
@@ -10,7 +11,7 @@ SIZE: ImageSize = ImageSize(width=10, height=6)
 
 
 def test_grid_layout_places_points_from_the_margin() -> None:
-    points = GridLayout(spacing=4.0).points(SIZE)
+    points: Float64Array = GridLayout(spacing=4.0).points(SIZE)
     np.testing.assert_allclose(np.unique(points[:, 0]), [2.0, 6.0])
     np.testing.assert_allclose(np.unique(points[:, 1]), [2.0])
 
@@ -20,16 +21,16 @@ def test_grid_layout_without_room_is_empty() -> None:
 
 
 def test_grid_query_keeps_points_in_region() -> None:
-    region = Box2D.register(value=np.array([0.0, 0.0, 3.0, 5.0]), box2d_format=Box2DFormat.XYXY)
-    points = GridPointQuery.with_spacing(1.0, margin=0.0, region=region).resolve(SIZE)
+    region: Box2D = Box2D.register(value=np.array([0.0, 0.0, 3.0, 5.0]), box2d_format=Box2DFormat.XYXY)
+    points: Float64Array = GridPointQuery.with_spacing(1.0, margin=0.0, region=region).resolve(SIZE)
     assert len(points) == 4 * 6
     assert points[:, 0].max() == 3.0
 
 
 def test_mask_query_keeps_points_in_mask() -> None:
-    mask = np.zeros((SIZE.height, SIZE.width), dtype=bool)
+    mask: BoolArray = np.zeros((SIZE.height, SIZE.width), dtype=bool)
     mask[:, 5:] = True
-    points = MaskPointQuery.with_spacing(BinaryImage(value=mask), 1.0, margin=0.0).resolve(SIZE)
+    points: Float64Array = MaskPointQuery.with_spacing(BinaryImage(value=mask), 1.0, margin=0.0).resolve(SIZE)
     assert len(points) == 5 * 6
     assert points[:, 0].min() == 5.0
 
@@ -40,7 +41,7 @@ def test_mask_query_rejects_other_size() -> None:
 
 
 def test_dense_query_covers_every_strided_pixel() -> None:
-    points = DensePointQuery(stride=2).resolve(SIZE)
+    points: Float64Array = DensePointQuery(stride=2).resolve(SIZE)
     assert len(points) == 5 * 3
     np.testing.assert_allclose(points[1], [2.0, 0.0])
 
@@ -58,9 +59,9 @@ def test_invalid_layouts_are_rejected() -> None:
 
 
 def test_query_points_reversed_renumbers_frames() -> None:
-    queries = QueryPoints(frame_indices=np.array([0, 3]), coordinates=np.array([[1.0, 2.0], [3.0, 4.0]]))
+    queries: QueryPoints = QueryPoints(frame_indices=np.array([0, 3]), coordinates=np.array([[1.0, 2.0], [3.0, 4.0]]))
 
-    reversed_queries = queries.reversed(5)
+    reversed_queries: QueryPoints = queries.reversed(5)
 
     np.testing.assert_array_equal(reversed_queries.frame_indices, [4, 1])
     np.testing.assert_array_equal(reversed_queries.coordinates, queries.coordinates)

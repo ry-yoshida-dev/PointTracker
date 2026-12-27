@@ -13,6 +13,7 @@ Pinned to the commit read in December 2026; the digests are the Hub's LFS object
 from license_kit import License, LicenseCombination, WorkOrigin
 from model_downloader import ModelWeights
 
+from ..checkpoint import TrackerCheckpoint
 from ..checkpoint_repository import CheckpointRepository
 from ..unestablished_training_data import UNESTABLISHED_TRAINING_DATA
 
@@ -28,7 +29,7 @@ _LICENSE: LicenseCombination = LicenseCombination(parts=(License.CC_BY_NC_4_0, U
 
 COTRACKER3_WEIGHTS: tuple[ModelWeights, ...] = (
     _REPOSITORY.weights(
-        "cotracker3-scaled-offline",
+        TrackerCheckpoint.COTRACKER3_SCALED_OFFLINE,
         filename="scaled_offline.pth",
         sha256="2670d4562ed69326dda775a26e54883925cd11b6fc9b24cb7aa9f8078bce7834",
         size_bytes=101890938,
@@ -36,7 +37,7 @@ COTRACKER3_WEIGHTS: tuple[ModelWeights, ...] = (
         origin=_ORIGIN,
     ),
     _REPOSITORY.weights(
-        "cotracker3-scaled-online",
+        TrackerCheckpoint.COTRACKER3_SCALED_ONLINE,
         filename="scaled_online.pth",
         sha256="205d34789f19699d64b22cf93f9b697f15f28d4025240e31532e504109837218",
         size_bytes=101695610,

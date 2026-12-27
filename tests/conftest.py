@@ -6,7 +6,7 @@ import pytest
 
 from point_tracker import PointTracker, PointTrackerSettings, TrackerBackend, VideoFrames
 
-from .drifting_models import DelayedDriftingModel, DriftingVideoTrackingModel
+from .drifting import DelayedDriftingModel, DriftingVideoTrackingModel
 
 RUN_SLOW_OPTION: str = "--run-slow"
 SLOW_MARKER: str = "slow"

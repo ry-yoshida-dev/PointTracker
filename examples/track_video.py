@@ -16,6 +16,7 @@ size frames are resized to, for the backends that take one.
 """
 
 import argparse
+import dataclasses
 from pathlib import Path
 
 import cv2
@@ -34,7 +35,7 @@ from point_tracker import (
     PointTrackerSettings,
     PointTracks,
     TrackerBackend,
-    TrackingParameters,
+    TrackingStream,
     TrackRenderer,
 )
 
@@ -58,7 +59,7 @@ def parse_arguments() -> argparse.Namespace:
     parser: argparse.ArgumentParser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("video", type=Path, help="video to track")
     parser.add_argument("output", type=Path, help="mp4 file to write")
-    parser.add_argument("--backend", type=TrackerBackend, default=TrackerBackend.COTRACKER3, help="model family")
+    parser.add_argument("--backend", type=TrackerBackend, default=TrackerBackend.COTRACKER3, help="tracking backend")
     parser.add_argument("--weights", required=True, help="checkpoint file or <owner>/<repository>/<file> on the Hub")
     parser.add_argument("--device", type=Device, default=Device.AUTO, help="device to run on")
     parser.add_argument("--spacing", type=float, default=32.0, help="grid spacing in pixels when no --point is given")
@@ -166,7 +167,7 @@ def track_stream(tracker: PointTracker, frames: list[ImageContainerType], query:
     PointTracks
         Tracks of the points.
     """
-    stream = tracker.start_stream()
+    stream: TrackingStream = tracker.start_stream()
     settled: list[PointFrame] = []
     for index, image in enumerate(frames):
         settled.extend(stream.push(image, query if index == frame else None))
@@ -180,11 +181,15 @@ def main() -> None:
     """
     arguments: argparse.Namespace = parse_arguments()
     frames, fps = read_frames(arguments.video, arguments.max_frames)
+    size_argument: ImageSize | None = arguments.model_size
+    parameters: dict[str, object | None] = (
+        {} if size_argument is None else {"model_size": dataclasses.asdict(size_argument)}
+    )
     tracker: PointTracker = PointTrackerSettings(
         backend=arguments.backend,
+        parameters=parameters,
         weights_path=arguments.weights,
         device=arguments.device,
-        parameters=TrackingParameters(model_size=arguments.model_size),
     ).build()
     query: PointQuery = build_query(arguments)
     tracks: PointTracks = (

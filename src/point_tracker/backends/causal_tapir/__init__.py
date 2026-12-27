@@ -1,3 +1,3 @@
-from .backend_loader import CausalTapirBackendLoader
+from .parameters import CausalTapirParameters
 
-__all__ = ["CausalTapirBackendLoader"]
+__all__ = ["CausalTapirParameters"]

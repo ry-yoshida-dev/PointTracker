@@ -1,18 +1,18 @@
 from dataclasses import dataclass
 
-from .level_size import LevelSize
+from image_size import ImageSize
 
 
 @dataclass(frozen=True)
-class FeatureLevels:
+class TapirFeatureLevels:
     """
     Resolutions TAPIR encodes frames at: the initial level of the cost volume, then each refinement level.
 
     Attributes
     ----------
-    initial : LevelSize
+    initial : ImageSize
         Resolution of the initial estimate.
-    refinements : tuple[LevelSize, ...]
+    refinements : tuple[ImageSize, ...]
         Resolution of each refinement level, in order.
 
     Raises
@@ -21,21 +21,21 @@ class FeatureLevels:
         If there is no refinement level.
     """
 
-    initial: LevelSize
-    refinements: tuple[LevelSize, ...]
+    initial: ImageSize
+    refinements: tuple[ImageSize, ...]
 
     def __post_init__(self) -> None:
         if not self.refinements:
             raise ValueError("TAPIR needs at least one refinement level.")
 
     @property
-    def distinct(self) -> tuple[LevelSize, ...]:
+    def distinct(self) -> tuple[ImageSize, ...]:
         """
         Every resolution once, in order of first use.
 
         Returns
         -------
-        tuple[LevelSize, ...]
+        tuple[ImageSize, ...]
             Distinct resolutions.
         """
         return tuple(dict.fromkeys((self.initial, *self.refinements)))

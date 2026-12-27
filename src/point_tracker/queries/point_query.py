@@ -1,8 +1,7 @@
 from abc import ABC, abstractmethod
 
 from array_type import Float64Array
-
-from ..image_size import ImageSize
+from image_size import ImageSize
 
 
 class PointQuery(ABC):

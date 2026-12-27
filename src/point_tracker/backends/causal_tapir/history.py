@@ -3,11 +3,11 @@ from typing import ClassVar
 
 import torch
 
-from .configuration import CausalTapirConfiguration
+from .checkpoint_configuration import CausalTapirCheckpointConfiguration
 
 
 @dataclass(frozen=True, eq=False)
-class CausalHistory:
+class CausalTapirPointHistory:
     """
     What causal TAPIR keeps of each point between frames, points first.
 
@@ -34,16 +34,16 @@ class CausalHistory:
     @classmethod
     def started(
         cls,
-        configuration: CausalTapirConfiguration,
+        configuration: CausalTapirCheckpointConfiguration,
         low_resolution_query_features: torch.Tensor,
         high_resolution_query_features: torch.Tensor,
-    ) -> "CausalHistory":
+    ) -> "CausalTapirPointHistory":
         """
         Build the history of points that have seen no frame yet.
 
         Parameters
         ----------
-        configuration : CausalTapirConfiguration
+        configuration : CausalTapirCheckpointConfiguration
             Configuration of the checkpoint.
         low_resolution_query_features : torch.Tensor
             Query features of the points, shape (N, L, 256).
@@ -52,7 +52,7 @@ class CausalHistory:
 
         Returns
         -------
-        CausalHistory
+        CausalTapirPointHistory
             The query features with zero convolution histories.
         """
         shape: tuple[int, ...] = (
@@ -80,7 +80,7 @@ class CausalHistory:
         """
         return int(self.input_history.shape[0])
 
-    def rows(self, start: int, stop: int) -> "CausalHistory":
+    def rows(self, start: int, stop: int) -> "CausalTapirPointHistory":
         """
         Take the history of consecutive points.
 
@@ -93,10 +93,10 @@ class CausalHistory:
 
         Returns
         -------
-        CausalHistory
+        CausalTapirPointHistory
             History of points ``start`` to ``stop - 1``.
         """
-        return CausalHistory(
+        return CausalTapirPointHistory(
             self.low_resolution_query_features[start:stop],
             self.high_resolution_query_features[start:stop],
             self.input_history[start:stop],
@@ -104,18 +104,18 @@ class CausalHistory:
         )
 
     @staticmethod
-    def concatenate(histories: "list[CausalHistory]") -> "CausalHistory":
+    def concatenate(histories: "list[CausalTapirPointHistory]") -> "CausalTapirPointHistory":
         """
         Join histories of consecutive points.
 
         Parameters
         ----------
-        histories : list[CausalHistory]
+        histories : list[CausalTapirPointHistory]
             Histories in point order; at least one.
 
         Returns
         -------
-        CausalHistory
+        CausalTapirPointHistory
             History of every point.
 
         Raises
@@ -125,7 +125,7 @@ class CausalHistory:
         """
         if not histories:
             raise ValueError("there must be at least one history.")
-        return CausalHistory(
+        return CausalTapirPointHistory(
             torch.cat([history.low_resolution_query_features for history in histories]),
             torch.cat([history.high_resolution_query_features for history in histories]),
             torch.cat([history.input_history for history in histories]),

@@ -1,6 +1,6 @@
-from .point_frame import PointFrame
-from .point_tracks import PointTracks
-from .point_trajectory import PointTrajectory
-from .track_estimate import TrackEstimate
+from .estimate import TrackEstimate
+from .frame import PointFrame
+from .tracks import PointTracks
+from .trajectory import PointTrajectory
 
 __all__ = ["PointFrame", "PointTrajectory", "PointTracks", "TrackEstimate"]

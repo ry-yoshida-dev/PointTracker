@@ -1,11 +1,11 @@
 from dataclasses import dataclass
-from typing import ClassVar
 
 import torch
 from inference_engine import GraphRuntime
 
 from ...graphs import BatchedGraph
-from .refined_window import RefinedWindow
+from .tensor_name import AllTrackerTensorName
+from .window_flows import AllTrackerWindowFlows
 
 
 @dataclass(frozen=True, eq=False)
@@ -20,9 +20,6 @@ class AllTrackerGraphRuntimes:
     refiner : GraphRuntime
         Dense flows, visibility and confidence from an anchor frame over a window of frames.
     """
-
-    ENCODER_ROLE: ClassVar[str] = "encoder"
-    REFINER_ROLE: ClassVar[str] = "window_refiner"
 
     encoder: GraphRuntime
     refiner: GraphRuntime
@@ -43,7 +40,12 @@ class AllTrackerGraphRuntimes:
         torch.Tensor
             Feature maps, shape (F, C, H / 8, W / 8), on the CPU in float32.
         """
-        return BatchedGraph(self.encoder, "frames", batch_size).run(frames)["feature_maps"].float().cpu()
+        return (
+            BatchedGraph(self.encoder, AllTrackerTensorName.FRAMES, batch_size)
+            .run(frames)[AllTrackerTensorName.FEATURE_MAPS]
+            .float()
+            .cpu()
+        )
 
     def refine(
         self,
@@ -51,7 +53,7 @@ class AllTrackerGraphRuntimes:
         window_feature_maps: torch.Tensor,
         coarse_flows: torch.Tensor,
         coarse_logits: torch.Tensor,
-    ) -> RefinedWindow:
+    ) -> AllTrackerWindowFlows:
         """
         Estimate dense tracks of the anchor frame over a window.
 
@@ -68,21 +70,21 @@ class AllTrackerGraphRuntimes:
 
         Returns
         -------
-        RefinedWindow
+        AllTrackerWindowFlows
             Estimates of the window, on the CPU in float32.
         """
         outputs: dict[str, torch.Tensor] = self.refiner.run_tensors(
             {
-                "anchor_feature_map": anchor_feature_map,
-                "window_feature_maps": window_feature_maps,
-                "coarse_flows": coarse_flows,
-                "coarse_logits": coarse_logits,
+                AllTrackerTensorName.ANCHOR_FEATURE_MAP: anchor_feature_map,
+                AllTrackerTensorName.WINDOW_FEATURE_MAPS: window_feature_maps,
+                AllTrackerTensorName.COARSE_FLOWS: coarse_flows,
+                AllTrackerTensorName.COARSE_LOGITS: coarse_logits,
             }
         )
-        return RefinedWindow(
-            flows=outputs["flows"].float().cpu(),
-            visibilities=outputs["visibilities"].float().cpu(),
-            confidences=outputs["confidences"].float().cpu(),
-            coarse_flows=outputs["refined_coarse_flows"].float().cpu(),
-            coarse_logits=outputs["refined_coarse_logits"].float().cpu(),
+        return AllTrackerWindowFlows(
+            flows=outputs[AllTrackerTensorName.FLOWS].float().cpu(),
+            visibilities=outputs[AllTrackerTensorName.VISIBILITIES].float().cpu(),
+            confidences=outputs[AllTrackerTensorName.CONFIDENCES].float().cpu(),
+            coarse_flows=outputs[AllTrackerTensorName.REFINED_COARSE_FLOWS].float().cpu(),
+            coarse_logits=outputs[AllTrackerTensorName.REFINED_COARSE_LOGITS].float().cpu(),
         )

@@ -5,11 +5,22 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
+from cotracker.predictor import CoTrackerOnlinePredictor, CoTrackerPredictor
 from model_downloader import ModelDownloader
 from PIL import Image
 
-from point_tracker import CoordinatesPointQuery, PointFrame, PointTrackerSettings, TrackerBackend
-from point_tracker.graphs import CheckpointFile
+from point_tracker import (
+    CoordinatesPointQuery,
+    PointFrame,
+    PointTracker,
+    PointTrackerSettings,
+    PointTracks,
+    TrackerBackend,
+    TrackingSession,
+    TrackingStream,
+    VideoFrames,
+)
+from point_tracker.weights import CheckpointFile
 
 from .sample_video import sample_video
 
@@ -25,19 +36,18 @@ def hub_file(name: str) -> str:
 
 
 def test_offline_matches_the_authors_predictor(video_path: Path) -> None:
-    from cotracker.predictor import CoTrackerPredictor
 
-    video = sample_video(video_path, FRAME_SIZE, 12)
-    tracker = PointTrackerSettings(
+    video: VideoFrames = sample_video(video_path, FRAME_SIZE, 12)
+    tracker: PointTracker = PointTrackerSettings(
         backend=TrackerBackend.COTRACKER3, weights_path="facebook/cotracker3/scaled_offline.pth"
     ).build()
-    session = tracker.start_session(video)
+    session: TrackingSession = tracker.start_session(video)
     session.add_points(0, CoordinatesPointQuery.from_coordinates(POINTS[:2]))
     session.add_points(5, CoordinatesPointQuery.from_coordinates(POINTS[2:]))
-    tracks = session.track()
-    queries = torch.tensor([[0.0, *POINTS[0]], [0.0, *POINTS[1]], [5.0, *POINTS[2]]])[None]
-    video_tensor = torch.from_numpy(video.pixels.copy()).permute(0, 3, 1, 2).float()[None]
-    predictor = CoTrackerPredictor(checkpoint=hub_file("scaled_offline.pth"))  # type: ignore[no-untyped-call]
+    tracks: PointTracks = session.track()
+    queries: torch.Tensor = torch.tensor([[0.0, *POINTS[0]], [0.0, *POINTS[1]], [5.0, *POINTS[2]]])[None]
+    video_tensor: torch.Tensor = torch.from_numpy(video.pixels.copy()).permute(0, 3, 1, 2).float()[None]
+    predictor: CoTrackerPredictor = CoTrackerPredictor(checkpoint=hub_file("scaled_offline.pth"))  # type: ignore[no-untyped-call]
     outputs: tuple[torch.Tensor, torch.Tensor] = predictor(video_tensor, queries)
     expected, expected_visible = outputs
     np.testing.assert_allclose(tracks.coordinates, expected[0].numpy(), atol=TOLERANCE_PIXELS)
@@ -46,20 +56,19 @@ def test_offline_matches_the_authors_predictor(video_path: Path) -> None:
 
 @pytest.mark.parametrize("frame_count", [6, 24])
 def test_stream_matches_the_authors_online_predictor(video_path: Path, frame_count: int) -> None:
-    from cotracker.predictor import CoTrackerOnlinePredictor
 
-    video = sample_video(video_path, FRAME_SIZE, frame_count)
-    tracker = PointTrackerSettings(
+    video: VideoFrames = sample_video(video_path, FRAME_SIZE, frame_count)
+    tracker: PointTracker = PointTrackerSettings(
         backend=TrackerBackend.COTRACKER3, weights_path="facebook/cotracker3/scaled_online.pth"
     ).build()
-    stream = tracker.start_stream()
+    stream: TrackingStream = tracker.start_stream()
     settled: list[PointFrame] = []
     for index, pixels in enumerate(video):
-        query = CoordinatesPointQuery.from_coordinates(POINTS) if index == 0 else None
+        query: CoordinatesPointQuery | None = CoordinatesPointQuery.from_coordinates(POINTS) if index == 0 else None
         settled.extend(stream.push(Image.fromarray(pixels), query))
     settled.extend(stream.finish())
-    predictor = CoTrackerOnlinePredictor(checkpoint=hub_file("scaled_online.pth"))  # type: ignore[no-untyped-call]
-    video_tensor = torch.from_numpy(video.pixels.copy()).permute(0, 3, 1, 2).float()[None]
+    predictor: CoTrackerOnlinePredictor = CoTrackerOnlinePredictor(checkpoint=hub_file("scaled_online.pth"))  # type: ignore[no-untyped-call]
+    video_tensor: torch.Tensor = torch.from_numpy(video.pixels.copy()).permute(0, 3, 1, 2).float()[None]
     predictor(video_chunk=video_tensor, is_first_step=True, queries=torch.tensor([[0.0, *p] for p in POINTS])[None])
     step: int = predictor.step
     outputs: tuple[torch.Tensor, torch.Tensor] = (torch.zeros(0), torch.zeros(0))

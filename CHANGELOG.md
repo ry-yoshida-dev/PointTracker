@@ -1,0 +1,128 @@
+# Changelog
+
+All notable changes are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/); before 1.0.0, a minor version may break
+the API.
+
+## [0.1.0] - Unreleased
+
+### Added
+
+- One parameter dataclass per backend: `CoTracker3Parameters`, `TapirParameters`, `CausalTapirParameters`,
+  `TapNextParameters` and `AllTrackerParameters`; `settings.backend_parameters` is the one built from `parameters`.
+- `TrackerCheckpoint`: the checkpoint names of `TRACKER_WEIGHTS`.
+- `PointTrackerSettings.export` takes the `GraphExportSettings` of `inference-engine`, which every package exporting
+  graphs shares; it adds the choice of the ONNX operator set.
+
+### Fixed
+
+- The `tapir/bootstapir_512` and `tapnext/tapnextpp_512` presets could not be built with `DataclassInitializer`, which
+  takes no section for a field that may also be `null`. `model_size` is now a section with `width` and `height`, both
+  `null` for the backend's own size.
+- An export of a local checkpoint whose manifest holds `source_weights: null` loads; it was refused.
+- States of TAPNext queries added to a stream are made on the device instead of on the host and copied.
+
+### Changed
+
+- **Breaking:** `parameters` of settings and presets holds what only the chosen `backend` has. A parameter the backend
+  does not have is an error when the settings are made, not when they build.
+- **Breaking:** requires `inference-engine` 0.2.0, `image-container` 0.4.0 and `image-size` 0.1.0 or later.
+- `point_tracker.ImageSize` is `image_size.ImageSize`, with the same fields and checks, so sizes pass between the
+  packages without conversion.
+- `PointFrame` and `PointTrajectory` share `to_points` through their base class `PointPositions`.
+- **Breaking:** file names no longer repeat their folder, and what only one backend uses is in its folder, in classes
+  that carry its name; the tables below list the moves. Root imports of queries, results, sessions, streams, frames,
+  settings and `TrackerBackend` are unchanged, as are preset paths, tracking results and export directories: existing
+  exports load.
+
+### Removed
+
+- **Breaking:** `PointTrackerSettings.export_onnx` and `export_triton`, which wrote the ONNX files or the Triton model
+  repository, and `graphs.ExportTargets`, which chose where each graph went; `export` does both. File and model names
+  and the manifest are the same.
+- **Breaking:** `TrackingParameters`, `TrackingParameter`, `TrackerLoader`, and `SUPPORTED_PARAMETERS`, `BACKEND` and
+  `read_configuration` of loaders.
+
+### Migration
+
+Settings and presets (the `point_tracker` section); `backend` and the other keys are unchanged:
+
+| Before | After |
+| ------ | ----- |
+| `frame_batch_size: 16` | `parameters.frame_batch_size`, of `cotracker3`, `tapir` and `alltracker`; the others never used it |
+| `point_batch_size: 256` | `parameters.point_batch_size`, of `tapir` and `causal_tapir`; the others never used it |
+| `parameters.iteration_count` | the same, not of `tapnext` |
+| `parameters.support_grid_size` | the same, of `cotracker3` only |
+| `parameters.model_size: null` | `parameters.model_size: {width: null, height: null}`, not of `cotracker3` |
+| `parameters.is_certainty_weighted` | the same, of `tapnext` only |
+| `parameters=TrackingParameters(iteration_count=2)` | `parameters={"iteration_count": 2}` |
+| `TrackingParameters(model_size=ImageSize(width=512, height=288))` | `{"model_size": {"width": 512, "height": 288}}` |
+| `settings.parameters.iteration_count` | `settings.backend_parameters.iteration_count` |
+
+Presets keep their paths, `config/<backend>/<name>.yaml`; their `parameters` are now:
+
+| Folder | Presets | `parameters` |
+| ------ | ------- | ------------ |
+| `cotracker3/` | `offline`, `online` | `iteration_count`, `support_grid_size`, `frame_batch_size` |
+| `tapir/` | `tapir`, `bootstapir`, `bootstapir_512` | `iteration_count`, `model_size`, `frame_batch_size`, `point_batch_size` |
+| `causal_tapir/` | `bootstapir` | `iteration_count`, `model_size`, `point_batch_size` |
+| `tapnext/` | `bootstapnext`, `tapnextpp`, `tapnextpp_512` | `model_size`, `is_certainty_weighted` |
+| `alltracker/` | `alltracker`, `alltracker_kubric`, `tiny`, `tiny_kubric` | `iteration_count`, `model_size`, `frame_batch_size` |
+
+Exports, on `PointTrackerSettings`:
+
+| Before | After |
+| ------ | ----- |
+| `export_onnx(directory)` | `export(directory)` |
+| `export_triton(directory)` | `export(directory, GraphExportSettings(runtime=RuntimeKind.TRITON))` |
+| `export_triton(directory, model_name_prefix=prefix)` | `GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix=prefix)` |
+| `export_triton(directory, config=config)` | `GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model=config)` |
+| `BackendLoader.export(..., ExportTargets.onnx(directory), ...)` | `BackendLoader.export(..., GraphExportSettings(), ...)` |
+
+Modules, under `point_tracker`:
+
+| Before | After |
+| ------ | ----- |
+| `parameters` | removed with `TrackingParameters` |
+| `options` | `backends.backend`, `direction` |
+| `queries.query_points` | `queries.points` |
+| `result.point_frame`, `point_tracks`, `point_trajectory`, `track_estimate` | `result.frame`, `tracks`, `trajectory`, `estimate` |
+| `frames.frame_input`, `video_frames` | `frames.input`, `video` |
+| `frames.FrameWindow` | `backends.frame_window.FrameWindow` |
+| `image_size.ImageSize` | `ImageSize` of the `image-size` package, also `point_tracker.ImageSize` |
+| `visualization.track_renderer` | `visualization.renderer` |
+| `graphs.batched_graph`, `graph_specification`, `loaded_graphs` | `graphs.batched`, `specification`, `loaded` |
+| `graphs.export_targets` | removed with `ExportTargets` |
+| `graphs.manifest` | `graphs.export_manifest` |
+| `graphs.checkpoint_file` | `weights.checkpoint_file` |
+| `weights.tracker_weights` | `weights.catalog` |
+| `resizing.model_frame`, `resizing.model_frames.tapnet` | `backends.model_frame`, `backends.tapnet_model_frame` |
+| `resizing.model_frames.alltracker`, `resizing.model_frames.cotracker` | `backends.alltracker.model_frame`, `backends.cotracker3.model_frame` |
+| `backends.backend_loader`, `backends.<backend>.backend_loader` | `backends.loader`, `backends.<backend>.loader` |
+| `backends.video_tracking_model`, also of each backend | `video_model` in the same folder |
+| `backends.stream_tracking_model`, `stream_tracking_state`, also of each backend | `stream_model`, `stream_state` in the same folder |
+| `backends.stream_replay` | `backends.stream_replay` (one module) |
+| `backends.<backend>.configuration` | `backends.<backend>.checkpoint_configuration` |
+| `backends.tapir.logits` | `backends.tapir_logits` |
+| `backends.cotracker3.window_output` | `backends.cotracker3.window_tracks` |
+| `backends.tapnext.recurrence`, `step_output` | `backends.tapnext.recurrent_run`, `step_prediction` |
+| `backends.alltracker.run_slot`, `refined_window` | `backends.alltracker.stream_anchor_run`, `window_flows` |
+
+Classes:
+
+| Before | After |
+| ------ | ----- |
+| `BackendLoader.read_configuration` | `BackendLoader.CONFIGURATION`, the configuration dataclass |
+| `BackendLoader()` | made with the parameters of the backend |
+| `BackendLoader.assemble` returning a `PointTracker` | returns the video and stream models |
+| `CoTracker3Configuration`, and likewise of every backend | `CoTracker3CheckpointConfiguration`, and likewise |
+| `CoTrackerModelFrame` | `CoTracker3ModelFrame` |
+| `SupportGrid`, `WindowOutput` | `CoTracker3SupportGrid`, `CoTracker3WindowTracks` |
+| `FeatureLevels` | `TapirFeatureLevels` |
+| `LevelSize` | `image_size.ImageSize`, which holds the same width and height |
+| `LevelSize.suffix`, roles of `TapirGraphRuntimes` | `TapirGraphRole.at(size)` |
+| `CausalHistory` | `CausalTapirPointHistory` |
+| `RecurrentState`, `Recurrence`, `StepOutput` | `TapNextRecurrentState`, `TapNextRecurrentRun`, `TapNextStepPrediction` |
+| `AnchorRun`, `RunSlot`, `RefinedWindow` | `AllTrackerAnchorRun`, `AllTrackerStreamAnchorRun`, `AllTrackerWindowFlows` |
+| `TrackerExportManifest.FILE_NAME` | `TrackerExportManifest.MANIFEST_FILE`; the dataclass takes keyword arguments only |

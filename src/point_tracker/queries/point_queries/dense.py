@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 
-import numpy as np
 from array_type import Float64Array
+from image_size import ImageSize
 
-from ...image_size import ImageSize
+from ..grid_layout import GridLayout
 from ..point_query import PointQuery
 
 
@@ -47,7 +47,4 @@ class DensePointQuery(PointQuery):
         Float64Array
             ``(x, y)`` pixel coordinates row by row, shape (N, 2).
         """
-        xs: Float64Array = np.arange(0, image_size.width, self.stride, dtype=np.float64)
-        ys: Float64Array = np.arange(0, image_size.height, self.stride, dtype=np.float64)
-        grid_x, grid_y = np.meshgrid(xs, ys, indexing="xy")
-        return np.stack([grid_x.ravel(), grid_y.ravel()], axis=1)
+        return GridLayout(spacing=float(self.stride), margin=0.0).points(image_size)

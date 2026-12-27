@@ -2,33 +2,47 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from inference_engine import RuntimeSettings
+from dataclass_initializer import DataclassInitializer
+from inference_engine import GraphExportSettings, RuntimeSettings
 from license_kit import License
 from model_downloader import ModelDownloader
 
-from .options import TrackerBackend
-from .parameters import TrackingParameters
+from .backends import (
+    AllTrackerParameters,
+    CausalTapirParameters,
+    CoTracker3Parameters,
+    TapirParameters,
+    TapNextParameters,
+    TrackerBackend,
+    TrackerParameters,
+)
 
 if TYPE_CHECKING:
-    from inference_engine import TritonModelConfig
-
-    from .backends.tracker_loader import TrackerLoader
+    from .backends.alltracker.loader import AllTrackerBackendLoader
+    from .backends.causal_tapir.loader import CausalTapirBackendLoader
+    from .backends.cotracker3.loader import CoTracker3BackendLoader
+    from .backends.tapir.loader import TapirBackendLoader
+    from .backends.tapnext.loader import TapNextBackendLoader
     from .tracker import PointTracker
 
 
 @dataclass(frozen=True, kw_only=True)
 class PointTrackerSettings(RuntimeSettings):
     """
-    Everything needed to load and run a point tracker, identical for every backend.
+    Everything needed to load and run a point tracker: the ``point_tracker`` section of a configuration.
 
-    The fields map one-to-one onto the ``point_tracker`` section of the YAML presets under ``config/``. ``device``,
-    ``precision``, ``runtime``, ``onnx_runtime``, ``triton_url`` and ``triton_protocol`` are the fields of
-    ``RuntimeSettings``.
+    ``backend`` chooses the implementation and ``parameters`` holds what only that backend needs, such as
+    ``{support_grid_size: 6}`` for ``cotracker3``; they build the backend's parameter dataclass, and two settings are
+    equal when those are. Every other field means the same for every backend. ``device``, ``precision``, ``runtime``,
+    ``onnx_runtime``, ``triton_url`` and ``triton_protocol`` are the fields of ``RuntimeSettings``.
 
     Attributes
     ----------
     backend : TrackerBackend
-        Model family able to load ``weights_path``.
+        Backend tracking the points, written by value.
+    parameters : dict[str, object | None]
+        Fields of the backend's parameter dataclass (``TrackerBackend.parameters_type``), as the section writes them;
+        missing ones take their defaults.
     weights_path : str
         Checkpoint file: a local path, or ``<owner>/<repository>/<file>`` of a file on the Hugging Face Hub, e.g.
         ``facebook/cotracker3/scaled_offline.pth``. A Hub file ``TRACKER_WEIGHTS`` declares, as every preset names, is
@@ -39,28 +53,24 @@ class PointTrackerSettings(RuntimeSettings):
         ``None`` for them; for an export, it applies to the checkpoint the export was made from.
     visibility_threshold : float | None
         Visibility score from which a point counts as visible; ``None`` takes the threshold of the backend.
-    frame_batch_size : int
-        Frames encoded per call of the frame encoder.
-    point_batch_size : int
-        Points per call of the graphs of backends that track each point on its own (TAPIR, causal TAPIR); backends
-        tracking points jointly take every point at once.
-    parameters : TrackingParameters
-        Overrides of how the model refines its tracks.
+    backend_parameters : TrackerParameters
+        The parameter dataclass built from ``parameters`` and compared in their place; not a field of the section.
 
     Raises
     ------
+    TypeError
+        If a parameter has a value of another type.
     ValueError
-        If ``weights_path`` is blank, ``visibility_threshold`` lies outside ``[0, 1]``, ``frame_batch_size`` or
-        ``point_batch_size`` is not positive or a field of ``RuntimeSettings`` is invalid.
+        If ``weights_path`` is blank, ``visibility_threshold`` lies outside ``[0, 1]``, the backend has no such
+        parameter or takes no such value for it, or a field of ``RuntimeSettings`` is invalid.
     """
 
     backend: TrackerBackend
+    parameters: dict[str, object | None] = field(default_factory=dict, compare=False)
     weights_path: str
     weights_license: License | None = None
     visibility_threshold: float | None = None
-    frame_batch_size: int = 16
-    point_batch_size: int = 256
-    parameters: TrackingParameters = field(default_factory=TrackingParameters)
+    backend_parameters: TrackerParameters = field(init=False)
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -68,10 +78,8 @@ class PointTrackerSettings(RuntimeSettings):
             raise ValueError("weights_path must not be blank.")
         if self.visibility_threshold is not None and not 0.0 <= self.visibility_threshold <= 1.0:
             raise ValueError(f"visibility_threshold must be in [0, 1]. got {self.visibility_threshold}")
-        if self.frame_batch_size <= 0:
-            raise ValueError(f"frame_batch_size must be positive. got {self.frame_batch_size}")
-        if self.point_batch_size <= 0:
-            raise ValueError(f"point_batch_size must be positive. got {self.point_batch_size}")
+        parameters: TrackerParameters = DataclassInitializer.build(self.backend.parameters_type, self.parameters)
+        object.__setattr__(self, "backend_parameters", parameters)
 
     def build(self, model_downloader: ModelDownloader | None = None) -> "PointTracker":
         """
@@ -97,8 +105,8 @@ class PointTrackerSettings(RuntimeSettings):
         Raises
         ------
         ValueError
-            If an export directory holds another backend or was made for another runtime, or ``weights_license`` is
-            given for a checkpoint of the catalog.
+            If an export directory holds another backend, was made for another runtime or with other parameters, or
+            ``weights_license`` is given for a checkpoint of the catalog.
         FileNotFoundError
             If ``weights_path`` is neither an existing file nor a Hub file path.
         license_kit.UseRestrictionError
@@ -110,61 +118,27 @@ class PointTrackerSettings(RuntimeSettings):
         """
         return self._loader().load(self, ModelDownloader() if model_downloader is None else model_downloader)
 
-    def export_onnx(self, directory: Path, *, model_downloader: ModelDownloader | None = None) -> None:
-        """
-        Export the graphs of the checkpoint to ONNX files that settings with ``runtime`` ``ONNX`` load.
-
-        Graphs are traced in float32 on the CPU, whatever ``device`` and ``precision`` say, with ``parameters``
-        applied. Exporting needs the ``onnx`` extra.
-
-        Parameters
-        ----------
-        directory : Path
-            Directory to write; created when missing, and files of an earlier export are overwritten.
-        model_downloader : ModelDownloader | None, optional
-            Downloader of the checkpoint, whose use policy is checked before anything is downloaded, as by ``build``;
-            ``None`` takes ``ModelDownloader()``.
-
-        Raises
-        ------
-        ValueError
-            If ``runtime`` is not ``PYTORCH``.
-        license_kit.UseRestrictionError
-            If the licensing does not permit the intended use with a permission the use policy accepts.
-        """
-        from .graphs import ExportTargets
-
-        self._loader().export(
-            self,
-            directory,
-            ExportTargets.onnx(directory),
-            ModelDownloader() if model_downloader is None else model_downloader,
-        )
-
-    def export_triton(
+    def export(
         self,
         directory: Path,
-        model_name_prefix: str | None = None,
-        config: "TritonModelConfig | None" = None,
+        export_settings: GraphExportSettings = GraphExportSettings(),
         *,
         model_downloader: ModelDownloader | None = None,
     ) -> None:
         """
-        Export the graphs of the checkpoint as models of a Triton model repository.
+        Export the graphs of the checkpoint for ONNX Runtime or Triton, with ``parameters`` applied.
 
-        The graphs go to ``directory/model_repository``, which a Triton server serves; ``directory`` keeps the
-        manifest that settings with ``runtime`` ``TRITON`` load, the server being reached at ``triton_url``.
+        Settings whose ``weights_path`` is ``directory`` and whose ``runtime`` is that of the export load it. With
+        ``TRITON``, a Triton server serves ``directory/model_repository`` and is reached at ``triton_url``. Graphs are
+        traced in float32 on the CPU, whatever ``device`` and ``precision`` say. Exporting needs the ``onnx`` extra.
 
         Parameters
         ----------
         directory : Path
             Directory to write; created when missing, and files of an earlier export are overwritten.
-        model_name_prefix : str | None, optional
-            Prefix of the model names (``<prefix>_<graph>``); ``None`` takes the checkpoint file name without its
-            suffix.
-        config : TritonModelConfig | None, optional
-            Serving options of the graphs taking a batch of frames; the others get ``max_batch_size`` 0. ``None``
-            runs every request as sent with ONNX Runtime.
+        export_settings : GraphExportSettings, optional
+            Runtime to export for, ONNX operator set, and prefix and serving options of the Triton models. A
+            ``triton_model_name_prefix`` of ``None`` takes the checkpoint file name without its suffix.
         model_downloader : ModelDownloader | None, optional
             Downloader of the checkpoint, whose use policy is checked before anything is downloaded, as by ``build``;
             ``None`` takes ``ModelDownloader()``.
@@ -172,39 +146,40 @@ class PointTrackerSettings(RuntimeSettings):
         Raises
         ------
         ValueError
-            If ``runtime`` is not ``PYTORCH`` or the model names are not valid directory names.
+            If ``runtime`` of these settings is not ``PYTORCH``, ``weights_license`` is given for a checkpoint of the
+            catalog, or the Triton model names are not valid directory names.
         license_kit.UseRestrictionError
             If the licensing does not permit the intended use with a permission the use policy accepts.
         """
-        from .graphs import ExportTargets
-
-        prefix: str = Path(self.weights_path).stem if model_name_prefix is None else model_name_prefix
         self._loader().export(
-            self,
-            directory,
-            ExportTargets.triton(directory, prefix, config),
-            ModelDownloader() if model_downloader is None else model_downloader,
+            self, directory, export_settings, ModelDownloader() if model_downloader is None else model_downloader
         )
 
-    def _loader(self) -> "TrackerLoader":
-        match self.backend:
-            case TrackerBackend.COTRACKER3:
-                from .backends.cotracker3 import CoTracker3BackendLoader
+    def _loader(
+        self,
+    ) -> """(
+        CoTracker3BackendLoader | TapirBackendLoader | CausalTapirBackendLoader | TapNextBackendLoader
+        | AllTrackerBackendLoader
+    )""":
+        # Imported here because the loaders build the tracker, which holds settings.
+        match self.backend_parameters:
+            case CoTracker3Parameters() as parameters:
+                from .backends.cotracker3.loader import CoTracker3BackendLoader
 
-                return CoTracker3BackendLoader()
-            case TrackerBackend.TAPIR:
-                from .backends.tapir import TapirBackendLoader
+                return CoTracker3BackendLoader(parameters)
+            case TapirParameters() as parameters:
+                from .backends.tapir.loader import TapirBackendLoader
 
-                return TapirBackendLoader()
-            case TrackerBackend.CAUSAL_TAPIR:
-                from .backends.causal_tapir import CausalTapirBackendLoader
+                return TapirBackendLoader(parameters)
+            case CausalTapirParameters() as parameters:
+                from .backends.causal_tapir.loader import CausalTapirBackendLoader
 
-                return CausalTapirBackendLoader()
-            case TrackerBackend.TAPNEXT:
-                from .backends.tapnext import TapNextBackendLoader
+                return CausalTapirBackendLoader(parameters)
+            case TapNextParameters() as parameters:
+                from .backends.tapnext.loader import TapNextBackendLoader
 
-                return TapNextBackendLoader()
-            case TrackerBackend.ALLTRACKER:
-                from .backends.alltracker import AllTrackerBackendLoader
+                return TapNextBackendLoader(parameters)
+            case AllTrackerParameters() as parameters:
+                from .backends.alltracker.loader import AllTrackerBackendLoader
 
-                return AllTrackerBackendLoader()
+                return AllTrackerBackendLoader(parameters)

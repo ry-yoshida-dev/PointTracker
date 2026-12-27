@@ -3,8 +3,8 @@ from dataclasses import dataclass
 import numpy as np
 from array_type import BoolArray, Float64Array
 from geometry import Box2D, Box2DFormat
+from image_size import ImageSize
 
-from ...image_size import ImageSize
 from ..grid_layout import GridLayout
 from ..point_query import PointQuery
 

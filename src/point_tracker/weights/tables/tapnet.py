@@ -20,6 +20,7 @@ Pinned to the commit read in December 2026; the digests are the Hub's LFS object
 from license_kit import License, LicenseCombination, WorkOrigin
 from model_downloader import ModelWeights
 
+from ..checkpoint import TrackerCheckpoint
 from ..checkpoint_repository import CheckpointRepository
 from ..unestablished_training_data import UNESTABLISHED_TRAINING_DATA
 
@@ -43,7 +44,7 @@ _LICENSE_WITH_REAL_VIDEOS: LicenseCombination = LicenseCombination(
 
 TAPNET_WEIGHTS: tuple[ModelWeights, ...] = (
     _REPOSITORY.weights(
-        "tapir-panning",
+        TrackerCheckpoint.TAPIR_PANNING,
         filename="tapir_checkpoint_panning.pt",
         sha256="628611c656b3bd65d4a70fbf5526b62afe82d1b085ce6044685287fb78509daa",
         size_bytes=124348474,
@@ -55,7 +56,7 @@ TAPNET_WEIGHTS: tuple[ModelWeights, ...] = (
         ),
     ),
     _REPOSITORY.weights(
-        "bootstapir-v2",
+        TrackerCheckpoint.BOOTSTAPIR_V2,
         filename="bootstapir_checkpoint_v2.pt",
         sha256="8493c7a69e02c85b9382fbb3c7b8b539b36bc08ede744b9e99feb739a0129f4b",
         size_bytes=218886140,
@@ -63,7 +64,7 @@ TAPNET_WEIGHTS: tuple[ModelWeights, ...] = (
         origin=_BOOTSTAPIR_ORIGIN,
     ),
     _REPOSITORY.weights(
-        "causal-bootstapir",
+        TrackerCheckpoint.CAUSAL_BOOTSTAPIR,
         filename="causal_bootstapir_checkpoint.pt",
         sha256="87c1e752cf5ce56e3e2f7da460aeb4d40fc826d04ef2939bade86a5c7495377f",
         size_bytes=218887028,
@@ -71,7 +72,7 @@ TAPNET_WEIGHTS: tuple[ModelWeights, ...] = (
         origin=_BOOTSTAPIR_ORIGIN,
     ),
     _REPOSITORY.weights(
-        "bootstapnext",
+        TrackerCheckpoint.BOOTSTAPNEXT,
         filename="bootstapnext.pth",
         sha256="425eeff19437554a74742e1a9e1077dd1059248ecdd77a84c689ea2847fa80a4",
         size_bytes=978292409,
@@ -83,7 +84,7 @@ TAPNET_WEIGHTS: tuple[ModelWeights, ...] = (
         ),
     ),
     _REPOSITORY.weights(
-        "tapnextpp",
+        TrackerCheckpoint.TAPNEXTPP,
         filename="tapnextpp_ckpt.pt",
         sha256="cb96a43444ccb4fbdb25d800b88c7ba196179a526e78f01b021a16b1c1eff6da",
         size_bytes=2532282370,
@@ -91,7 +92,7 @@ TAPNET_WEIGHTS: tuple[ModelWeights, ...] = (
         origin=_TAPNEXTPP_ORIGIN,
     ),
     _REPOSITORY.weights(
-        "tapnextpp-512",
+        TrackerCheckpoint.TAPNEXTPP_512,
         filename="tapnextpp_512.ckpt",
         sha256="6cd0e793fdcface3063d63f8ed3819bcf74c2c0468fe1fef85acee4de2f3609f",
         size_bytes=2532283010,

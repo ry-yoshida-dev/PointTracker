@@ -1,3 +1,3 @@
-from .backend_loader import TapirBackendLoader
+from .parameters import TapirParameters
 
-__all__ = ["TapirBackendLoader"]
+__all__ = ["TapirParameters"]
