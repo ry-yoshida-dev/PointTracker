@@ -3,11 +3,11 @@ import torch
 from array_type import Float64Array, UInt8Array
 
 from ...frames import VideoFrames
-from ...result import TrackEstimate
+from ..estimate import TrackEstimate
 from ..stream_state import StreamTrackingState
 from ..tapnet_model_frame import TapnetModelFrame
 from .checkpoint_configuration import TapNextCheckpointConfiguration
-from .graph_runtimes import TapNextGraphRuntimes
+from .model_runtimes import TapNextModelRuntimes
 from .recurrent_run import TapNextRecurrentRun
 
 
@@ -22,7 +22,7 @@ class TapNextStreamTrackingState(StreamTrackingState):
 
     def __init__(
         self,
-        graphs: TapNextGraphRuntimes,
+        models: TapNextModelRuntimes,
         configuration: TapNextCheckpointConfiguration,
         is_certainty_weighted: bool,
     ) -> None:
@@ -31,15 +31,15 @@ class TapNextStreamTrackingState(StreamTrackingState):
 
         Parameters
         ----------
-        graphs : TapNextGraphRuntimes
-            Graphs of the checkpoint.
+        models : TapNextModelRuntimes
+            Models of the checkpoint.
         configuration : TapNextCheckpointConfiguration
             Configuration of the checkpoint.
         is_certainty_weighted : bool
             Whether visibility scores are weighted by the certainty of the coordinate head.
         """
         self._configuration: TapNextCheckpointConfiguration = configuration
-        self._run: TapNextRecurrentRun = TapNextRecurrentRun(graphs, configuration, is_certainty_weighted)
+        self._run: TapNextRecurrentRun = TapNextRecurrentRun(models, configuration, is_certainty_weighted)
         self._model_frame: TapnetModelFrame | None = None
 
     def push(self, frame: UInt8Array, new_coordinates: Float64Array) -> TrackEstimate:

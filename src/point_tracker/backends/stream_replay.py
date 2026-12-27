@@ -1,47 +1,37 @@
-import numpy as np
-from array_type import BoolArray, Int64Array
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import partial
 
-from ..direction import TrackingDirection
+import numpy as np
+from array_type import Int64Array
+
 from ..frames import VideoFrames
 from ..queries import QueryPoints
-from ..result import TrackEstimate
-from .stream_model import StreamTrackingModel
+from .estimate import TrackEstimate
 from .stream_state import StreamTrackingState
 from .video_model import VideoTrackingModel
 
 
+@dataclass(frozen=True, eq=False)
 class StreamReplayVideoTrackingModel(VideoTrackingModel):
     """
     Tracks a whole video with a streaming model by feeding it the frames in order.
 
     Each point joins the stream on its query frame, so the forward pass gives every frame from the query frame on.
     For bidirectional tracking, a second stream over the reversed video gives the frames before each query frame.
+
+    Attributes
+    ----------
+    open_stream : Callable[[], StreamTrackingState]
+        Opens the state of a new stream, without frames and points.
+    default_visibility_threshold : float
+        Visibility score from which a point counts as visible, as the model's authors use it.
     """
 
-    def __init__(self, stream_model: StreamTrackingModel) -> None:
-        """
-        Wrap a streaming model.
+    open_stream: Callable[[], StreamTrackingState]
+    default_visibility_threshold: float
 
-        Parameters
-        ----------
-        stream_model : StreamTrackingModel
-            Streaming model to replay the video with.
-        """
-        self._stream_model: StreamTrackingModel = stream_model
-
-    @property
-    def default_visibility_threshold(self) -> float:
-        """
-        Visibility threshold of the streaming model.
-
-        Returns
-        -------
-        float
-            Threshold in ``[0, 1]``.
-        """
-        return self._stream_model.default_visibility_threshold
-
-    def track(self, frames: VideoFrames, queries: QueryPoints, direction: TrackingDirection) -> TrackEstimate:
+    def track(self, frames: VideoFrames, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
         """
         Replay the video forward, and backward for bidirectional tracking.
 
@@ -51,7 +41,7 @@ class StreamReplayVideoTrackingModel(VideoTrackingModel):
             Frames of the video.
         queries : QueryPoints
             Points with their query frames.
-        direction : TrackingDirection
+        is_bidirectional : bool
             Whether frames before each query frame are tracked too.
 
         Returns
@@ -60,13 +50,9 @@ class StreamReplayVideoTrackingModel(VideoTrackingModel):
             Estimate of every point on every frame; NaN before the query frame when tracking forward only.
         """
         estimate: TrackEstimate = self._replay(frames, queries)
-        is_late: BoolArray = queries.frame_indices > 0
-        if direction is TrackingDirection.FORWARD or not bool(is_late.any()):
+        if not is_bidirectional:
             return estimate
-        columns: Int64Array = np.flatnonzero(is_late).astype(np.int64)
-        late: QueryPoints = queries.take(columns)
-        backward: TrackEstimate = self._replay(frames.reversed(), late.reversed(len(frames)))
-        return estimate.with_backward(backward, columns, late.frame_indices)
+        return estimate.with_backward(queries, partial(self._replay, frames.reversed()))
 
     def _replay(self, frames: VideoFrames, queries: QueryPoints) -> TrackEstimate:
         frame_count, point_count = len(frames), len(queries)
@@ -77,7 +63,7 @@ class StreamReplayVideoTrackingModel(VideoTrackingModel):
         ordered: QueryPoints = queries.take(order)
         bounds: Int64Array = np.searchsorted(ordered.frame_indices, np.arange(frame_count + 1)).astype(np.int64)
         start: int = int(ordered.frame_indices[0])
-        state: StreamTrackingState = self._stream_model.start()
+        state: StreamTrackingState = self.open_stream()
         settled: list[TrackEstimate] = [
             state.push(frames.pixels[index], ordered.coordinates[bounds[index] : bounds[index + 1]])
             for index in range(start, frame_count)

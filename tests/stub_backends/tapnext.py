@@ -3,9 +3,9 @@ from collections.abc import Mapping
 import torch
 
 from point_tracker.backends.tapnext.checkpoint_configuration import TapNextCheckpointConfiguration
-from point_tracker.backends.tapnext.graph_runtimes import TapNextGraphRuntimes
+from point_tracker.backends.tapnext.model_runtimes import TapNextModelRuntimes
 
-from ..function_graph import FunctionGraph
+from ..function_model import FunctionModel
 from .values import CONFIDENT, SIZE
 
 
@@ -25,7 +25,7 @@ class StubTapNext:
     CERTAINTY: float = 0.5
 
     def __init__(self) -> None:
-        self.step: FunctionGraph = FunctionGraph(
+        self.step: FunctionModel = FunctionModel(
             (
                 "frame",
                 "query_points",
@@ -46,14 +46,14 @@ class StubTapNext:
             ),
             self._step,
         )
-        self.certainty: FunctionGraph = FunctionGraph(
+        self.certainty: FunctionModel = FunctionModel(
             ("tracks", "track_logits"),
             ("certainty",),
             lambda inputs: {"certainty": torch.full((inputs["tracks"].shape[0],), self.CERTAINTY)},
         )
 
-    def runtimes(self) -> TapNextGraphRuntimes:
-        return TapNextGraphRuntimes(step=self.step, certainty=self.certainty)
+    def runtimes(self) -> TapNextModelRuntimes:
+        return TapNextModelRuntimes({"step": self.step, "certainty": self.certainty})
 
     @staticmethod
     def _step(inputs: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:

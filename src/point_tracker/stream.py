@@ -2,10 +2,10 @@ import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
 from image_size import ImageSize
 
-from .backends import StreamTrackingState
+from .backends import StreamTrackingState, TrackEstimate
 from .frames import FrameInput, VideoFrames
 from .queries import PointQuery
-from .result import PointFrame, TrackEstimate
+from .results import PointFrame
 
 
 class TrackingStream:

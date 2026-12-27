@@ -1,13 +1,15 @@
+from functools import partial
+
 import numpy as np
 import pytest
 import torch
 from array_type import Float64Array, UInt8Array
 from image_size import ImageSize
 
-from point_tracker import StreamTrackingState, TrackEstimate, TrackingDirection, VideoFrames
+from point_tracker import StreamTrackingState, TrackEstimate, VideoFrames
 from point_tracker.backends.stream_replay import StreamReplayVideoTrackingModel
 from point_tracker.backends.tapnet_model_frame import TapnetModelFrame
-from point_tracker.backends.tapnext.stream_model import TapNextStreamTrackingModel
+from point_tracker.backends.tapnext.stream_state import TapNextStreamTrackingState
 from point_tracker.backends.tapnext.video_model import TapNextVideoTrackingModel
 from point_tracker.queries import QueryPoints
 
@@ -55,19 +57,19 @@ def test_tapir_averages_refinement_levels_over_point_batches(point_batch_size: i
     queries: QueryPoints = queries_of([0, 4, 2], [(3.0, 4.0), (10.0, 20.0), (30.0, 1.0)])
 
     estimate: TrackEstimate = stub.model(frame_batch_size=2, point_batch_size=point_batch_size).track(
-        frames_of(5), queries, TrackingDirection.FORWARD
+        frames_of(5), queries, is_bidirectional=False
     )
 
     # Levels give query + 1 and query + 2 model pixels; their mean is query + 1.5 on every frame.
     np.testing.assert_allclose(estimate.coordinates, np.broadcast_to(queries.coordinates + 1.5, (5, 3, 2)), atol=1e-5)
     assert bool((estimate.visibility_scores > 0.99).all())
-    assert [call["frames"].shape[0] for call in stub.graphs["encoder_16x16"].calls] == [2, 2, 1]
-    assert len(stub.graphs["query_sampler_32x32"].calls) == -(-3 // point_batch_size)
+    assert [call["frames"].shape[0] for call in stub.models["encoder_16x16"].calls] == [2, 2, 1]
+    assert len(stub.models["query_sampler_32x32"].calls) == -(-3 // point_batch_size)
 
 
 @pytest.mark.parametrize("point_batch_size", [1, 4])
 def test_causal_tapir_tracks_points_from_the_frame_they_join(point_batch_size: int) -> None:
-    state: StreamTrackingState = StubCausalTapir().model(point_batch_size).start()
+    state: StreamTrackingState = StubCausalTapir().open_stream(point_batch_size)
     frame: UInt8Array = np.zeros((SIZE, SIZE, 3), dtype=np.uint8)
 
     first: TrackEstimate = state.push(frame, np.array([[3.0, 4.0]]))
@@ -82,11 +84,11 @@ def test_causal_tapir_tracks_points_from_the_frame_they_join(point_batch_size: i
 
 
 def test_causal_tapir_replay_fills_frames_before_the_query() -> None:
-    replay: StreamReplayVideoTrackingModel = StreamReplayVideoTrackingModel(StubCausalTapir().model(point_batch_size=4))
-
-    estimate: TrackEstimate = replay.track(
-        frames_of(4), queries_of([2], [(10.0, 20.0)]), TrackingDirection.BIDIRECTIONAL
+    replay: StreamReplayVideoTrackingModel = StreamReplayVideoTrackingModel(
+        partial(StubCausalTapir().open_stream, 4), 0.5
     )
+
+    estimate: TrackEstimate = replay.track(frames_of(4), queries_of([2], [(10.0, 20.0)]), is_bidirectional=True)
 
     np.testing.assert_allclose(estimate.coordinates[:, 0, 0], [12.0, 11.0, 10.0, 11.0], atol=1e-5)
 
@@ -98,7 +100,7 @@ def test_tapnext_tracks_late_points_backward_on_the_reversed_video() -> None:
     )
     queries: QueryPoints = queries_of([0, 3], [(3.0, 4.0), (10.0, 20.0)])
 
-    estimate: TrackEstimate = model.track(frames_of(5), queries, TrackingDirection.BIDIRECTIONAL)
+    estimate: TrackEstimate = model.track(frames_of(5), queries, is_bidirectional=True)
 
     np.testing.assert_allclose(estimate.coordinates[:, 0, 0], [3.0, 4.0, 5.0, 6.0, 7.0], atol=1e-5)
     # Frames 0-2 of the late point come from the reversed run, which starts at it and moves one pixel per frame.
@@ -112,7 +114,7 @@ def test_tapnext_forward_tracks_from_the_query_frame_without_a_backward_run() ->
         stub.runtimes(), StubTapNext.CONFIGURATION, is_certainty_weighted=True
     )
 
-    estimate: TrackEstimate = model.track(frames_of(4), queries_of([2], [(10.0, 20.0)]), TrackingDirection.FORWARD)
+    estimate: TrackEstimate = model.track(frames_of(4), queries_of([2], [(10.0, 20.0)]), is_bidirectional=False)
 
     np.testing.assert_allclose(estimate.coordinates[2:, 0, 0], [10.0, 11.0], atol=1e-5)
     np.testing.assert_allclose(estimate.visibility_scores[2:, 0], StubTapNext.CERTAINTY, atol=1e-4)
@@ -121,9 +123,9 @@ def test_tapnext_forward_tracks_from_the_query_frame_without_a_backward_run() ->
 
 def test_tapnext_stream_adds_points_on_their_frame() -> None:
     stub: StubTapNext = StubTapNext()
-    state: StreamTrackingState = TapNextStreamTrackingModel(
+    state: StreamTrackingState = TapNextStreamTrackingState(
         stub.runtimes(), StubTapNext.CONFIGURATION, is_certainty_weighted=False
-    ).start()
+    )
     frame: UInt8Array = np.zeros((SIZE, SIZE, 3), dtype=np.uint8)
 
     empty: TrackEstimate = state.push(frame, np.zeros((0, 2)))

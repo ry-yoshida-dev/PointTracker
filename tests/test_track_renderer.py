@@ -5,9 +5,10 @@ from image_container import ChannelOrder, ImageContainer
 from image_container.containers.array.container import ArrayImageContainer
 from image_container.containers.pil.container import PILImageContainer
 from image_container.containers.tensor.container import TensorImageContainer
+from image_size import ImageSize
 from PIL import Image
 
-from point_tracker import ImageSize, PointTracks, TrackRenderer
+from point_tracker import PointTracks, TrackRenderer
 
 SIZE: ImageSize = ImageSize(width=60, height=40)
 BLANK: Image.Image = Image.new("RGB", (SIZE.width, SIZE.height))

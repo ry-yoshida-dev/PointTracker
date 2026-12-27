@@ -3,7 +3,7 @@ from collections.abc import Sequence
 import torch
 
 from .checkpoint_configuration import TapNextCheckpointConfiguration
-from .graph_runtimes import TapNextGraphRuntimes
+from .model_runtimes import TapNextModelRuntimes
 from .recurrent_state import TapNextRecurrentState
 
 
@@ -17,21 +17,21 @@ class TapNextRecurrentRun:
     """
 
     def __init__(
-        self, graphs: TapNextGraphRuntimes, configuration: TapNextCheckpointConfiguration, is_certainty_weighted: bool
+        self, models: TapNextModelRuntimes, configuration: TapNextCheckpointConfiguration, is_certainty_weighted: bool
     ) -> None:
         """
         Start a run without frames and queries.
 
         Parameters
         ----------
-        graphs : TapNextGraphRuntimes
-            Graphs of the checkpoint.
+        models : TapNextModelRuntimes
+            Models of the checkpoint.
         configuration : TapNextCheckpointConfiguration
             Configuration of the checkpoint.
         is_certainty_weighted : bool
             Whether visibility scores are weighted by the certainty of the coordinate head.
         """
-        self._graphs: TapNextGraphRuntimes = graphs
+        self._models: TapNextModelRuntimes = models
         self._is_certainty_weighted: bool = is_certainty_weighted
         self._query_points: torch.Tensor = torch.zeros(0, 3)
         self._state: TapNextRecurrentState = TapNextRecurrentState.zeros(configuration, 0)
@@ -90,12 +90,11 @@ class TapNextRecurrentRun:
         tuple[torch.Tensor, torch.Tensor]
             ``(x, y)`` model coordinates (Q, 2) and visibility scores in ``[0, 1]`` (Q,), on the CPU in float32.
         """
-        prediction, self._state = self._graphs.advance(frame, self._query_points, self._frame_count, self._state)
+        tracks, scores, self._state = self._models.advance(
+            frame, self._query_points, self._frame_count, self._state, self._is_certainty_weighted
+        )
         self._frame_count += 1
-        scores: torch.Tensor = torch.sigmoid(prediction.visible_logits.float())
-        if self._is_certainty_weighted:
-            scores = scores * self._graphs.certainty_of(prediction).float()
-        return prediction.tracks.float().cpu().flip(-1), scores.cpu()
+        return tracks, scores
 
     def run(self, frames: Sequence[torch.Tensor]) -> tuple[torch.Tensor, torch.Tensor]:
         """

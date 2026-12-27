@@ -1,13 +1,15 @@
 from dataclasses import dataclass
 from typing import ClassVar
 
+import numpy as np
+from array_type import Float64Array
 from image_size import ImageSize
 
 
 @dataclass(frozen=True)
 class CoTracker3CheckpointConfiguration:
     """
-    What the tracking logic around the CoTracker3 graphs needs of a checkpoint, saved with its exports.
+    What the tracking logic around the CoTracker3 models needs of a checkpoint, saved with its exports.
 
     Attributes
     ----------
@@ -19,7 +21,7 @@ class CoTracker3CheckpointConfiguration:
     model_width : int
         Width in pixels frames are resized to.
     iteration_count : int
-        Refinement iterations of the window refiner, fixed in its exported graph.
+        Refinement iterations of the window refiner, fixed in its export.
 
     Raises
     ------
@@ -29,6 +31,7 @@ class CoTracker3CheckpointConfiguration:
     """
 
     OFFLINE_WINDOW_FRAME_COUNT: ClassVar[int] = 60
+    SUPPORT_GRID_MARGIN_FRACTION: ClassVar[float] = 1.0 / 64.0
 
     window_frame_count: int
     model_height: int
@@ -82,3 +85,30 @@ class CoTracker3CheckpointConfiguration:
             Half the window.
         """
         return self.window_frame_count // 2
+
+    def support_points(self, grid_size: int) -> Float64Array:
+        """
+        Lay out the regular grid of context points tracked on the first frame next to the queried points.
+
+        Tracking points jointly lets the model use their motion as context; the grid gives every query that context.
+        Points span the model frame with a margin of 1/64 of its width, row by row.
+
+        Parameters
+        ----------
+        grid_size : int
+            Points per side; 0 gives none.
+
+        Returns
+        -------
+        Float64Array
+            ``(x, y)`` model coordinates, shape (grid_size * grid_size, 2).
+        """
+        if grid_size == 0:
+            return np.zeros((0, 2))
+        if grid_size == 1:
+            return np.array([[self.model_width / 2.0, self.model_height / 2.0]])
+        margin: float = self.model_width * self.SUPPORT_GRID_MARGIN_FRACTION
+        xs: Float64Array = np.linspace(margin, self.model_width - margin, grid_size)
+        ys: Float64Array = np.linspace(margin, self.model_height - margin, grid_size)
+        grid_x, grid_y = np.meshgrid(xs, ys, indexing="xy")
+        return np.stack([grid_x.ravel(), grid_y.ravel()], axis=1)

@@ -4,21 +4,21 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from license_kit import UNDECLARED_LICENSE, IntendedUse, License, UsePolicy, UseRestrictionError
-from model_downloader import ModelDownloader
+from inference_engine import OnnxExportSettings, RuntimeKind, RuntimeSettings
+from license_kit import UNDECLARED_LICENSE, IntendedUse, License, LicenseExpression, UsePolicy, UseRestrictionError
+from model_downloader import ModelDownloader, WeightsSettings
 
 from point_tracker import (
+    TRACKER_WEIGHTS,
     CoordinatesPointQuery,
-    GraphExportSettings,
-    PointTracker,
     PointTrackerSettings,
     PointTracks,
-    RuntimeKind,
     TrackerBackend,
-    TrackerCheckpoint,
+    TrackerExporter,
+    TrackerLoader,
     VideoFrames,
 )
-from point_tracker.graphs import TrackerExportManifest
+from point_tracker.export import TrackerExportManifest
 
 from .drift_backend import DriftLoader
 
@@ -35,29 +35,34 @@ COMMERCIAL_USE: UsePolicy = UsePolicy(
 )
 
 
+@pytest.fixture(autouse=True)
+def drift_backend(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(TrackerBackend, "loader", property(lambda _: DriftLoader))
+
+
 @pytest.fixture
 def checkpoint_settings(tmp_path: Path) -> PointTrackerSettings:
     checkpoint: Path = tmp_path / "drift.pth"
     checkpoint.write_bytes(b"")
-    return PointTrackerSettings(backend=TrackerBackend.COTRACKER3, weights_path=str(checkpoint))
+    return PointTrackerSettings(backend=TrackerBackend.COTRACKER3, weights=WeightsSettings(name=str(checkpoint)))
 
 
 def test_onnx_export_tracks_like_pytorch(
     checkpoint_settings: PointTrackerSettings, frames: VideoFrames, tmp_path: Path
 ) -> None:
     query: CoordinatesPointQuery = CoordinatesPointQuery.from_coordinates([(10.0, 10.0)])
-    expected: PointTracks = (
-        DriftLoader(None).load(checkpoint_settings, ModelDownloader()).track(frames, query, frame_index=2)
-    )
+    expected: PointTracks = TrackerLoader.load(checkpoint_settings).track(frames, query, frame_index=2)
     export_directory: Path = tmp_path / "export"
-    DriftLoader(None).export(checkpoint_settings, export_directory, GraphExportSettings(), ModelDownloader())
+    TrackerExporter.export(checkpoint_settings, export_directory)
     manifest: TrackerExportManifest = TrackerExportManifest.read(export_directory)
     assert manifest.runtime is RuntimeKind.ONNX and manifest.configuration == {"score": 0.75}
     assert manifest.source_weights == "drift.pth"
     onnx_settings: PointTrackerSettings = dataclasses.replace(
-        checkpoint_settings, weights_path=str(export_directory), runtime=RuntimeKind.ONNX
+        checkpoint_settings,
+        weights=WeightsSettings(name=str(export_directory)),
+        execution=RuntimeSettings(runtime=RuntimeKind.ONNX),
     )
-    actual: PointTracks = DriftLoader(None).load(onnx_settings, ModelDownloader()).track(frames, query, frame_index=2)
+    actual: PointTracks = TrackerLoader.load(onnx_settings).track(frames, query, frame_index=2)
     np.testing.assert_allclose(actual.coordinates, expected.coordinates, atol=1e-6)
     np.testing.assert_allclose(actual.visibility_scores, 0.75)
 
@@ -89,9 +94,7 @@ def test_manifest_of_an_earlier_export_is_read(tmp_path: Path) -> None:
 def test_triton_export_names_models_after_the_checkpoint(
     checkpoint_settings: PointTrackerSettings, tmp_path: Path
 ) -> None:
-    DriftLoader(None).export(
-        checkpoint_settings, tmp_path, GraphExportSettings(runtime=RuntimeKind.TRITON), ModelDownloader()
-    )
+    TrackerExporter.export(checkpoint_settings, tmp_path, OnnxExportSettings(runtime=RuntimeKind.TRITON))
 
     manifest: TrackerExportManifest = TrackerExportManifest.read(tmp_path)
 
@@ -102,21 +105,50 @@ def test_triton_export_names_models_after_the_checkpoint(
 
 
 def test_export_of_an_export_is_rejected(checkpoint_settings: PointTrackerSettings, tmp_path: Path) -> None:
-    onnx_settings: PointTrackerSettings = dataclasses.replace(checkpoint_settings, runtime=RuntimeKind.ONNX)
+    onnx_settings: PointTrackerSettings = dataclasses.replace(
+        checkpoint_settings, execution=RuntimeSettings(runtime=RuntimeKind.ONNX)
+    )
 
     with pytest.raises(ValueError, match="export from a checkpoint"):
-        onnx_settings.export(tmp_path / "export")
+        TrackerExporter.export(onnx_settings, tmp_path / "export")
 
 
 def test_export_of_other_runtime_is_rejected(checkpoint_settings: PointTrackerSettings, tmp_path: Path) -> None:
     export_directory: Path = tmp_path / "export"
 
-    DriftLoader(None).export(checkpoint_settings, export_directory, GraphExportSettings(), ModelDownloader())
+    TrackerExporter.export(checkpoint_settings, export_directory)
     triton_settings: PointTrackerSettings = dataclasses.replace(
-        checkpoint_settings, weights_path=str(export_directory), runtime=RuntimeKind.TRITON
+        checkpoint_settings,
+        weights=WeightsSettings(name=str(export_directory)),
+        execution=RuntimeSettings(runtime=RuntimeKind.TRITON),
     )
-    with pytest.raises(ValueError, match="export for"):
-        DriftLoader(None).load(triton_settings, ModelDownloader())
+    with pytest.raises(ValueError, match="exported for runtime"):
+        TrackerLoader.load(triton_settings)
+
+
+def test_export_of_another_backend_is_rejected(checkpoint_settings: PointTrackerSettings, tmp_path: Path) -> None:
+    export_directory: Path = tmp_path / "export"
+    TrackerExporter.export(checkpoint_settings, export_directory)
+    other: PointTrackerSettings = dataclasses.replace(
+        checkpoint_settings,
+        backend=TrackerBackend.TAPIR,
+        weights=WeightsSettings(name=str(export_directory)),
+        execution=RuntimeSettings(runtime=RuntimeKind.ONNX),
+    )
+
+    with pytest.raises(ValueError, match="exported with backend cotracker3"):
+        TrackerLoader.load(other)
+
+
+def test_unknown_parameters_are_rejected_before_the_checkpoint_is_looked_for() -> None:
+    settings: PointTrackerSettings = PointTrackerSettings(
+        backend=TrackerBackend.COTRACKER3, parameters={"model_size": None}, weights=WeightsSettings(name="missing.pth")
+    )
+
+    with pytest.raises(ValueError, match="model_size"):
+        TrackerLoader.load(settings)
+    with pytest.raises(ValueError, match="model_size"):
+        TrackerExporter.export(settings, Path("unused"))
 
 
 def test_use_of_a_checkpoint_is_checked_against_its_declared_license(
@@ -125,23 +157,24 @@ def test_use_of_a_checkpoint_is_checked_against_its_declared_license(
     downloader: ModelDownloader = ModelDownloader(use_policy=COMMERCIAL_USE)
 
     with pytest.raises(UseRestrictionError) as raised:
-        DriftLoader(None).load(checkpoint_settings, downloader)
+        TrackerLoader.load(checkpoint_settings, downloader)
     assert raised.value.assessment.licenses == frozenset({UNDECLARED_LICENSE})
-    declared: PointTrackerSettings = dataclasses.replace(checkpoint_settings, weights_license=License.MIT)
-    tracker: PointTracker = DriftLoader(None).load(declared, downloader)
-    assert tracker.use_assessment is not None
-    assert DriftLoader(None).load(checkpoint_settings, ModelDownloader()).use_assessment is None
+    declared: PointTrackerSettings = dataclasses.replace(
+        checkpoint_settings, weights=dataclasses.replace(checkpoint_settings.weights, license=License.MIT)
+    )
+    assert TrackerLoader.load(declared, downloader).license is License.MIT
+    assert TrackerLoader.load(checkpoint_settings).license == UNDECLARED_LICENSE
 
 
 @pytest.mark.parametrize(
     ("source_weights", "restricting"),
-    [(TrackerCheckpoint.COTRACKER3_SCALED_OFFLINE, "CC BY-NC 4.0"), (None, "Undeclared")],
+    [("cotracker3-scaled-offline", "CC BY-NC 4.0"), (None, "Undeclared")],
 )
 def test_use_of_an_export_is_checked_for_the_checkpoint_it_was_made_from(
     checkpoint_settings: PointTrackerSettings, tmp_path: Path, source_weights: str | None, restricting: str
 ) -> None:
-    export_directory: Path = tmp_path / "export"
-    DriftLoader(None).export(checkpoint_settings, export_directory, GraphExportSettings(), ModelDownloader())
+    export_directory: Path = tmp_path / "tapir-panning"  # not taken for the weights of that name
+    TrackerExporter.export(checkpoint_settings, export_directory)
     manifest_path: Path = export_directory / TrackerExportManifest.MANIFEST_FILE
     document: dict[str, object] = json.loads(manifest_path.read_text(encoding="utf-8"))
     del document["source_weights"]  # as in exports made before it was recorded
@@ -149,9 +182,14 @@ def test_use_of_an_export_is_checked_for_the_checkpoint_it_was_made_from(
         document["source_weights"] = source_weights
     manifest_path.write_text(json.dumps(document), encoding="utf-8")
     onnx_settings: PointTrackerSettings = dataclasses.replace(
-        checkpoint_settings, weights_path=str(export_directory), runtime=RuntimeKind.ONNX
+        checkpoint_settings,
+        weights=WeightsSettings(name=str(export_directory)),
+        execution=RuntimeSettings(runtime=RuntimeKind.ONNX),
     )
 
     with pytest.raises(UseRestrictionError, match=restricting):
-        DriftLoader(None).load(onnx_settings, ModelDownloader(use_policy=COMMERCIAL_USE))
-    assert DriftLoader(None).load(onnx_settings, ModelDownloader()).use_assessment is None
+        TrackerLoader.load(onnx_settings, ModelDownloader(use_policy=COMMERCIAL_USE))
+    expected: LicenseExpression = (
+        UNDECLARED_LICENSE if source_weights is None else TRACKER_WEIGHTS.get(source_weights).license
+    )
+    assert TrackerLoader.load(onnx_settings).license == expected

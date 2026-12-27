@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 
 from array_type import Float64Array, UInt8Array
 
-from ..result import TrackEstimate
+from .estimate import TrackEstimate
 
 
 class StreamTrackingState(ABC):

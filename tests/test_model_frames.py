@@ -2,8 +2,9 @@ import numpy as np
 import pytest
 import torch
 from array_type import Float64Array
+from image_size import ImageSize
 
-from point_tracker import ImageSize, VideoFrames
+from point_tracker import VideoFrames
 from point_tracker.backends.cotracker3.model_frame import CoTracker3ModelFrame
 
 

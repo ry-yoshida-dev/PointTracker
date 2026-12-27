@@ -1,12 +1,12 @@
 from dataclasses import dataclass, field
 
-from ..requested_model_size import RequestedModelSize
+from .requested_model_size import RequestedModelSize
 
 
 @dataclass(frozen=True, kw_only=True)
-class CausalTapirParameters:
+class TapirParameters:
     """
-    What only causal TAPIR needs: the ``parameters`` section of settings with ``backend`` ``causal_tapir``.
+    What TAPIR and causal TAPIR need: the ``parameters`` section of settings with either ``backend``.
 
     Attributes
     ----------
@@ -16,7 +16,7 @@ class CausalTapirParameters:
     model_size : RequestedModelSize
         Size frames are resized to; none takes 256x256. Larger sizes add refinement levels, e.g. 512x512.
     point_batch_size : int
-        Points tracked per call of the graphs, which take each point on its own.
+        Points tracked per call of the models, which take each point on its own.
 
     Raises
     ------

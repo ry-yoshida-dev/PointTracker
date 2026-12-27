@@ -8,7 +8,6 @@ from point_tracker import (
     PointTracker,
     PointTracks,
     PointTrajectory,
-    TrackingDirection,
     TrackingSession,
     VideoFrames,
 )
@@ -27,7 +26,7 @@ def test_points_get_consecutive_ids(tracker: PointTracker, frames: VideoFrames) 
 def test_bidirectional_tracks_every_frame(tracker: PointTracker, frames: VideoFrames) -> None:
     session: TrackingSession = tracker.start_session(frames)
     session.add_points(2, CoordinatesPointQuery.from_coordinates([(10.0, 4.0)]))
-    tracks: PointTracks = session.track(TrackingDirection.BIDIRECTIONAL)
+    tracks: PointTracks = session.track(is_bidirectional=True)
     trajectory: PointTrajectory = tracks.trajectory(0)
     np.testing.assert_allclose(trajectory.coordinates[:, 0], 10.0 + np.arange(len(frames)) - 2)
     assert trajectory.query_frame_index == 2
@@ -38,7 +37,7 @@ def test_bidirectional_tracks_every_frame(tracker: PointTracker, frames: VideoFr
 def test_forward_hides_frames_before_the_query(tracker: PointTracker, frames: VideoFrames) -> None:
     session: TrackingSession = tracker.start_session(frames)
     session.add_points(2, CoordinatesPointQuery.from_coordinates([(10.0, 4.0)]))
-    tracks: PointTracks = session.track(TrackingDirection.FORWARD)
+    tracks: PointTracks = session.track(is_bidirectional=False)
     assert bool(np.isnan(tracks.coordinates[:2]).all())
     assert not bool(tracks.is_visible[:2].any())
     assert bool(tracks.is_visible[2:].all())
@@ -66,7 +65,7 @@ def test_visibility_threshold_override(tracker: PointTracker, frames: VideoFrame
     strict: PointTracker = PointTracker(
         dataclasses.replace(tracker.settings, visibility_threshold=0.9),
         DriftingVideoTrackingModel(),
-        None,
+        tracker.license,
     )
     tracks: PointTracks = strict.track(frames, CoordinatesPointQuery.from_coordinates([(1.0, 1.0)]))
     assert not bool(tracks.is_visible.any())

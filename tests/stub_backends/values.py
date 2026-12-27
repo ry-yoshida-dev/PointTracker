@@ -1,4 +1,4 @@
-"""Model size and logit the stub graphs share with their tests."""
+"""Model size and logit the stub models share with their tests."""
 
 from image_size import ImageSize
 

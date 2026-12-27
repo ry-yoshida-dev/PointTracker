@@ -2,11 +2,10 @@ import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array
 from image_size import ImageSize
 
-from .backends import VideoTrackingModel
-from .direction import TrackingDirection
+from .backends import TrackEstimate, VideoTrackingModel
 from .frames import VideoFrames
 from .queries import PointQuery, QueryPoints
-from .result import PointTracks, TrackEstimate
+from .results import PointTracks
 
 
 class TrackingSession:
@@ -145,14 +144,15 @@ class TrackingSession:
         self._point_ids.clear()
         self._queries.clear()
 
-    def track(self, direction: TrackingDirection = TrackingDirection.BIDIRECTIONAL) -> PointTracks:
+    def track(self, is_bidirectional: bool = True) -> PointTracks:
         """
         Track every point of the session through the video.
 
         Parameters
         ----------
-        direction : TrackingDirection, optional
-            Whether each point is tracked on every frame or from its query frame on.
+        is_bidirectional : bool, optional
+            Whether each point is tracked on every frame; False leaves the frames before its query frame without a
+            position.
 
         Returns
         -------
@@ -161,22 +161,23 @@ class TrackingSession:
         """
         queries: QueryPoints = QueryPoints.concatenate(self._queries)
         estimate: TrackEstimate = (
-            self._model.track(self._frames, queries, direction)
+            self._model.track(self._frames, queries, is_bidirectional)
             if len(queries)
             else TrackEstimate.untracked(0, self.frame_count, 0)
         )
         coordinates: Float64Array = estimate.coordinates.astype(np.float64, copy=True)
         scores: Float64Array = estimate.visibility_scores.astype(np.float64, copy=True)
-        if direction is TrackingDirection.FORWARD:
+        is_visible: BoolArray = estimate.is_visible(self._visibility_threshold)
+        if not is_bidirectional:
             is_before: BoolArray = np.arange(self.frame_count, dtype=np.int64)[:, None] < queries.frame_indices[None, :]
             coordinates[is_before] = np.nan
             scores[is_before] = 0.0
-        masked: TrackEstimate = TrackEstimate(first_frame_index=0, coordinates=coordinates, visibility_scores=scores)
+            is_visible[is_before] = False
         return PointTracks(
             point_ids=self.point_ids,
             query_frame_indices=queries.frame_indices,
             coordinates=coordinates,
             visibility_scores=scores,
-            is_visible=masked.is_visible(self._visibility_threshold),
+            is_visible=is_visible,
             image_size=self.image_size,
         )

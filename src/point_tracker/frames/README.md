@@ -8,5 +8,4 @@ Frames given to trackers: any PIL image or `image_container` container, converte
 
 | Component | Description |
 | --------- | ----------- |
-| [input.py](./input.py) | `FrameInput`: the image types trackers accept. |
-| [video.py](./video.py) | `VideoFrames`: the RGB frames of one video, all of one size. |
+| [video.py](./video.py) | `VideoFrames`: the RGB frames of one video, all of one size, and `FrameInput`: the image types trackers accept. |

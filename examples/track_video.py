@@ -3,10 +3,10 @@ Track points through a video file and write a video of their tracks.
 
 Usage
 -----
-python examples/track_video.py VIDEO OUTPUT.mp4 --weights facebook/cotracker3/scaled_offline.pth --spacing 32
-python examples/track_video.py VIDEO OUTPUT.mp4 --weights facebook/cotracker3/scaled_online.pth \
+python examples/track_video.py VIDEO OUTPUT.mp4 --weights cotracker3-scaled-offline --spacing 32
+python examples/track_video.py VIDEO OUTPUT.mp4 --weights cotracker3-scaled-online \
     --point 420,310 --point 100,80 --frame 0 --stream
-python examples/track_video.py VIDEO OUTPUT.mp4 --backend alltracker --weights aharley/alltracker/alltracker.pth \
+python examples/track_video.py VIDEO OUTPUT.mp4 --backend alltracker --weights alltracker \
     --model-size 512x288
 
 Points are a grid of ``--spacing`` pixels, or the ``--point x,y`` given, drawn on ``--frame``. By default the whole
@@ -23,18 +23,20 @@ import cv2
 import numpy as np
 from array_type import UInt8Array
 from image_container import ChannelOrder, ImageContainer, ImageContainerType
+from image_size import ImageSize
+from inference_engine import Device, RuntimeSettings
+from model_downloader import WeightsSettings
 
 from point_tracker import (
     CoordinatesPointQuery,
-    Device,
     GridPointQuery,
-    ImageSize,
     PointFrame,
     PointQuery,
     PointTracker,
     PointTrackerSettings,
     PointTracks,
     TrackerBackend,
+    TrackerLoader,
     TrackingStream,
     TrackRenderer,
 )
@@ -60,7 +62,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("video", type=Path, help="video to track")
     parser.add_argument("output", type=Path, help="mp4 file to write")
     parser.add_argument("--backend", type=TrackerBackend, default=TrackerBackend.COTRACKER3, help="tracking backend")
-    parser.add_argument("--weights", required=True, help="checkpoint file or <owner>/<repository>/<file> on the Hub")
+    parser.add_argument("--weights", required=True, help="name in TRACKER_WEIGHTS, or a file, local or on the Hub")
     parser.add_argument("--device", type=Device, default=Device.AUTO, help="device to run on")
     parser.add_argument("--spacing", type=float, default=32.0, help="grid spacing in pixels when no --point is given")
     parser.add_argument("--point", action="append", default=[], help="x,y of a point to track; repeatable")
@@ -185,12 +187,14 @@ def main() -> None:
     parameters: dict[str, object | None] = (
         {} if size_argument is None else {"model_size": dataclasses.asdict(size_argument)}
     )
-    tracker: PointTracker = PointTrackerSettings(
-        backend=arguments.backend,
-        parameters=parameters,
-        weights_path=arguments.weights,
-        device=arguments.device,
-    ).build()
+    tracker: PointTracker = TrackerLoader.load(
+        PointTrackerSettings(
+            backend=arguments.backend,
+            parameters=parameters,
+            weights=WeightsSettings(name=arguments.weights),
+            execution=RuntimeSettings(device=arguments.device),
+        )
+    )
     query: PointQuery = build_query(arguments)
     tracks: PointTracks = (
         track_stream(tracker, frames, query, arguments.frame)

@@ -1,12 +1,15 @@
 import urllib.request
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 import pytest
+from license_kit import UNDECLARED_LICENSE
+from model_downloader import WeightsSettings
 
 from point_tracker import PointTracker, PointTrackerSettings, TrackerBackend, VideoFrames
 
-from .drifting import DelayedDriftingModel, DriftingVideoTrackingModel
+from .drifting import DelayedDriftingState, DriftingVideoTrackingModel
 
 RUN_SLOW_OPTION: str = "--run-slow"
 SLOW_MARKER: str = "slow"
@@ -38,12 +41,14 @@ def frames() -> VideoFrames:
 
 @pytest.fixture
 def settings() -> PointTrackerSettings:
-    return PointTrackerSettings(backend=TrackerBackend.COTRACKER3, weights_path="unused.pth")
+    return PointTrackerSettings(backend=TrackerBackend.COTRACKER3, weights=WeightsSettings(name="unused.pth"))
 
 
 @pytest.fixture
 def tracker(settings: PointTrackerSettings) -> PointTracker:
-    return PointTracker(settings, DriftingVideoTrackingModel(), DelayedDriftingModel(STREAM_DELAY))
+    return PointTracker(
+        settings, DriftingVideoTrackingModel(), UNDECLARED_LICENSE, partial(DelayedDriftingState, STREAM_DELAY)
+    )
 
 
 @pytest.fixture(scope="session")

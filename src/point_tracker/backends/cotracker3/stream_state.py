@@ -5,13 +5,12 @@ import torch
 from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
 
 from ...frames import VideoFrames
-from ...result import TrackEstimate
+from ..estimate import TrackEstimate
 from ..frame_window import FrameWindow
 from ..stream_state import StreamTrackingState
 from .checkpoint_configuration import CoTracker3CheckpointConfiguration
-from .graph_runtimes import CoTracker3GraphRuntimes
 from .model_frame import CoTracker3ModelFrame
-from .support_grid import CoTracker3SupportGrid
+from .model_runtimes import CoTracker3ModelRuntimes
 from .window_tracks import CoTracker3WindowTracks
 
 
@@ -32,28 +31,26 @@ class CoTracker3StreamTrackingState(StreamTrackingState):
     VISIBILITY_THRESHOLD: ClassVar[float] = 0.6
 
     def __init__(
-        self, graphs: CoTracker3GraphRuntimes, configuration: CoTracker3CheckpointConfiguration, support_grid_size: int
+        self, models: CoTracker3ModelRuntimes, configuration: CoTracker3CheckpointConfiguration, support_grid_size: int
     ) -> None:
         """
         Open an empty stream.
 
         Parameters
         ----------
-        graphs : CoTracker3GraphRuntimes
-            Graphs of the online checkpoint.
+        models : CoTracker3ModelRuntimes
+            Models of the online checkpoint.
         configuration : CoTracker3CheckpointConfiguration
             Configuration of the checkpoint.
         support_grid_size : int
             Side of the grid of context points tracked from the first frame; 0 adds none.
         """
-        self._graphs: CoTracker3GraphRuntimes = graphs
+        self._models: CoTracker3ModelRuntimes = models
         self._configuration: CoTracker3CheckpointConfiguration = configuration
         self._window: FrameWindow[torch.Tensor] = FrameWindow(
             configuration.window_frame_count, configuration.window_step
         )
-        self._support_points: Float64Array = CoTracker3SupportGrid(support_grid_size).points(
-            configuration.model_height, configuration.model_width
-        )
+        self._support_points: Float64Array = configuration.support_points(support_grid_size)
         self._model_frame: CoTracker3ModelFrame | None = None
         self._query_frames: Int64Array = np.zeros((0,), dtype=np.int64)
         self._query_coordinates: Float64Array = np.zeros((0, 2))
@@ -87,7 +84,7 @@ class CoTracker3StreamTrackingState(StreamTrackingState):
             self._add_points(0, self._support_points, is_support=True)
         model_frame: CoTracker3ModelFrame = self._model_frame
         self._add_points(self._window.frame_count, model_frame.to_model(new_coordinates), is_support=False)
-        self._window.add(self._graphs.encode(model_frame.prepare(video), 1)[0])
+        self._window.add(self._models.encode(model_frame.prepare(video), 1)[0])
         estimates: list[TrackEstimate] = []
         while self._window.is_complete:
             output: CoTracker3WindowTracks = self._refine_window()
@@ -143,7 +140,7 @@ class CoTracker3StreamTrackingState(StreamTrackingState):
         track_support: torch.Tensor = self._sampled_support(start, feature_maps, query_coordinates)
         coordinates, visibility, confidence = self._initial_tracks(query_coordinates)
         return CoTracker3WindowTracks(
-            start, *self._graphs.refine(feature_maps, track_support, coordinates, visibility, confidence)
+            start, *self._models.refine(feature_maps, track_support, coordinates, visibility, confidence)
         )
 
     def _sampled_support(self, start: int, feature_maps: torch.Tensor, query_coordinates: torch.Tensor) -> torch.Tensor:
@@ -154,7 +151,7 @@ class CoTracker3StreamTrackingState(StreamTrackingState):
         if earlier is not None and sampled == len(self._query_frames):
             return earlier
         added: torch.Tensor = (
-            self._graphs.sample(
+            self._models.sample(
                 feature_maps, torch.from_numpy(self._query_frames[sampled:] - start), query_coordinates[sampled:]
             )
             .float()

@@ -7,7 +7,7 @@ from image_size import ImageSize
 @dataclass(frozen=True)
 class CausalTapirCheckpointConfiguration:
     """
-    What the tracking logic around the causal TAPIR graphs needs of a checkpoint, saved with its exports.
+    What the tracking logic around the causal TAPIR models needs of a checkpoint, saved with its exports.
 
     The released checkpoint was trained at 256x256 and refines 4 times per level by default.
 
@@ -18,7 +18,7 @@ class CausalTapirCheckpointConfiguration:
     model_width : int
         Width in pixels frames are resized to.
     iteration_count : int
-        Refinement iterations per feature level, fixed in the exported graphs.
+        Refinement iterations per feature level, fixed in the exported models.
     refinement_step_count : int
         Refinement iterations over every level, each keeping its own causal history.
     block_count : int

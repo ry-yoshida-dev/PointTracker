@@ -1,9 +1,11 @@
 import itertools
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array
+
+from ..queries import QueryPoints
 
 
 @dataclass(frozen=True, eq=False)
@@ -161,40 +163,29 @@ class TrackEstimate:
         return (self.visibility_scores >= visibility_threshold) & ~np.isnan(self.coordinates).any(axis=2)
 
     def with_backward(
-        self, backward: "TrackEstimate", columns: Int64Array, query_frame_indices: Int64Array
+        self, queries: QueryPoints, track_reversed: Callable[[QueryPoints], "TrackEstimate"]
     ) -> "TrackEstimate":
         """
-        Take the frames before the query frames of some points from a run over the reversed video.
+        Replace the frames before each query frame, tracked forward only, by tracking the reversed video.
 
         Parameters
         ----------
-        backward : TrackEstimate
-            Estimate of the points of ``columns`` over the reversed frames of this estimate, shape (F, M).
-        columns : Int64Array
-            Point of this estimate each point of ``backward`` is, shape (M,).
-        query_frame_indices : Int64Array
-            Query frame of each point of ``columns``, counted in this estimate, shape (M,).
+        queries : QueryPoints
+            Points of this estimate, which starts at frame 0 of the video.
+        track_reversed : Callable[[QueryPoints], TrackEstimate]
+            Tracks points forward through the reversed video; called with those queried after the first frame, if any.
 
         Returns
         -------
         TrackEstimate
-            This estimate with the frames before each query frame of ``columns`` taken from ``backward``.
-
-        Raises
-        ------
-        ValueError
-            If ``backward`` does not cover the frames and points it replaces.
+            Estimate with every frame of every point.
         """
-        if (backward.frame_count, backward.point_count, len(query_frame_indices)) != (
-            self.frame_count,
-            len(columns),
-            len(columns),
-        ):
-            raise ValueError(
-                f"backward must cover {self.frame_count} frames of {len(columns)} points. got "
-                + f"{backward.frame_count} frames of {backward.point_count} points"
-            )
-        is_before: BoolArray = np.arange(self.frame_count)[:, None] < query_frame_indices[None, :]
+        columns: Int64Array = np.flatnonzero(queries.frame_indices > 0).astype(np.int64)
+        if not len(columns):
+            return self
+        late: QueryPoints = queries.take(columns)
+        backward: TrackEstimate = track_reversed(late.reversed(self.frame_count))
+        is_before: BoolArray = np.arange(self.frame_count)[:, None] < late.frame_indices[None, :]
         coordinates: Float64Array = self.coordinates.copy()
         scores: Float64Array = self.visibility_scores.copy()
         coordinates[:, columns] = np.where(is_before[..., None], backward.coordinates[::-1], coordinates[:, columns])

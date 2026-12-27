@@ -2,7 +2,7 @@
 
 ## Overview
 
-Stub graphs of the tapnet backends with predictable tracks, to test the tracking logic around them.
+Stub models of the tapnet backends with predictable tracks, to test the tracking logic around them.
 
 ## Components
 

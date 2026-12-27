@@ -5,16 +5,14 @@ from typing import cast
 import pytest
 import yaml
 from dataclass_initializer import DataclassInitializer
-from file_downloader import HuggingFaceSource, Source
+from inference_engine import RuntimeKind, RuntimeSettings
+from model_downloader import WeightsSettings
 
 import point_tracker
 from point_tracker import (
     TRACKER_WEIGHTS,
-    OnnxRuntimeOptions,
     PointTrackerSettings,
-    RuntimeKind,
     TrackerBackend,
-    TrackerCheckpoint,
 )
 
 PRESET_DIRECTORY: Path = Path(point_tracker.__file__).parent / "config"
@@ -40,12 +38,14 @@ def test_preset_sets_every_field_at_its_default() -> None:
     for path in PRESET_PATHS:
         section: dict[str, object] = preset_section(path)
         # Every option is written out, so Hydra overrides of any of them need no "+".
-        assert set(section) == {field.name for field in dataclasses.fields(PointTrackerSettings) if field.init}
-        assert section["onnx_runtime"] == dataclasses.asdict(OnnxRuntimeOptions())
-        defaults: dict[str, object] = dataclasses.asdict(TrackerBackend(path.parent.name).parameters_type())
+        assert set(section) == {field.name for field in dataclasses.fields(PointTrackerSettings)}
+        assert section["execution"] == dataclasses.asdict(RuntimeSettings())
+        defaults: dict[str, object] = dataclasses.asdict(TrackerBackend(path.parent.name).loader.PARAMETERS())
         if path.stem.endswith("_512"):
             defaults["model_size"] = {"width": 512, "height": 512}
         assert section["parameters"] == defaults
+        weights: dict[str, object] = to_section(section["weights"])
+        assert weights == dataclasses.asdict(WeightsSettings(name=str(weights["name"])))
 
 
 def test_every_backend_has_presets() -> None:
@@ -57,16 +57,11 @@ def test_preset_builds_settings_of_its_folder(path: Path) -> None:
     settings: PointTrackerSettings = build_settings(path)
 
     assert settings.backend.value == path.parent.name
-    assert settings.runtime is RuntimeKind.PYTORCH
+    assert settings.execution.runtime is RuntimeKind.PYTORCH
+    settings.backend.loader(settings.parameters, settings.execution)
 
 
 def test_catalog_declares_exactly_the_checkpoints_the_presets_name() -> None:
-    sources: list[Source] = [source for weights in TRACKER_WEIGHTS for source in weights.file.sources]
-    hub_paths: list[str] = [f"{s.repository_id}/{s.filename}" for s in sources if isinstance(s, HuggingFaceSource)]
-
-    assert len(hub_paths) == len(set(hub_paths)) == len(TRACKER_WEIGHTS)
-    assert set(hub_paths) == {build_settings(path).weights_path for path in PRESET_PATHS}
-
-
-def test_catalog_declares_every_checkpoint_name() -> None:
-    assert {weights.name for weights in TRACKER_WEIGHTS} == {checkpoint.value for checkpoint in TrackerCheckpoint}
+    assert {build_settings(path).weights for path in PRESET_PATHS} == {
+        WeightsSettings(name=name) for name in TRACKER_WEIGHTS.names
+    }

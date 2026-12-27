@@ -4,17 +4,20 @@
 
 Ready-made YAML presets of every supported checkpoint, one folder per `TrackerBackend`. The `point_tracker` section of a
 preset holds every field of `PointTrackerSettings`, enums by value: `backend` and its own `parameters` first, then what
-means the same for every backend. `DataclassInitializer.build(PointTrackerSettings, section)` or
-`DictConfigHandler.build_dataclass(PointTrackerSettings, key="point_tracker")` builds it. A preset is a starting point
-to copy into an application config.
+means the same for every backend, with how the tracker runs under `execution`.
+`DataclassInitializer.build(PointTrackerSettings, section)` or `DictConfigHandler.build_dataclass(PointTrackerSettings,
+key="point_tracker")` builds it. A preset is a starting point to copy into an application config.
 
-- `parameters`: the fields of the backend's parameter dataclass; `null` keeps the authors' value. An unknown one is an
-  error.
-- `runtime`: presets load the checkpoint with PyTorch. For ONNX Runtime or Triton, export it, then set `runtime` and
-  point `weights_path` at the export directory.
-- `onnx_runtime`: the accelerator (`auto` follows `device`) and the options of each provider, e.g.
-  `onnx_runtime.tensorrt.is_fp16_enabled`.
-- `weights_license`: the SPDX identifier of the license of your own checkpoint; `null` for those of the presets.
+- `parameters`: the fields of the backend's parameter dataclass; `null` keeps the authors' value. `TrackerLoader`
+  refuses an unknown one.
+- `execution.batch_size`: frames encoded per forward pass over a whole video (`cotracker3` offline, `tapir`,
+  `alltracker`); the others, and streams, take one frame at a time.
+- `execution.runtime`: presets load the checkpoint with PyTorch. For ONNX Runtime or Triton, export it, then set
+  `runtime` and point `weights.name` at the export directory.
+- `execution.onnx_runtime`: the accelerator (`auto` follows `device`) and the options of each provider, e.g.
+  `execution.onnx_runtime.tensorrt.is_fp16_enabled`.
+- `weights`: `name` is a checkpoint of `TRACKER_WEIGHTS`, which declares its own `license` and `revision`; set those for
+  other checkpoints only. `is_pickle_allowed` is for `transformers` checkpoints and refused here.
 
 AllTracker resizes to the size of the authors' demo, which needs several GB per window on a CPU; set
 `parameters.model_size`, e.g. `{width: 512, height: 288}`, to trade accuracy for memory.
@@ -37,33 +40,37 @@ point_tracker:
   parameters:
     iteration_count: null
     support_grid_size: null
-    frame_batch_size: 16
-  weights_path: facebook/cotracker3/scaled_online.pth
-  weights_license: null
+  weights:
+    name: cotracker3-scaled-online
+    license: null
+    revision: null
+    is_pickle_allowed: false
   visibility_threshold: null
-  device: auto
-  precision: float32
-  runtime: pytorch
-  onnx_runtime:
-    accelerator: auto
-    tensorrt:
-      is_fp16_enabled: false
-      is_bf16_enabled: false
-      engine_cache_directory: null
-      timing_cache_directory: null
-      max_workspace_bytes: null
-      builder_optimization_level: 3
-    cuda:
-      memory_limit_bytes: null
-      arena_extend_strategy: next_power_of_two
-      convolution_algorithm_search: exhaustive
-      is_tf32_enabled: true
-    coreml:
-      compute_units: all
-      model_format: ml_program
-      specialization_strategy: default
-      is_low_precision_gpu_accumulation_allowed: false
-      model_cache_directory: null
-  triton_url: localhost:8000
-  triton_protocol: http
+  execution:
+    device: auto
+    precision: float32
+    batch_size: 16
+    runtime: pytorch
+    onnx_runtime:
+      accelerator: auto
+      tensorrt:
+        is_fp16_enabled: false
+        is_bf16_enabled: false
+        engine_cache_directory: null
+        timing_cache_directory: null
+        max_workspace_bytes: null
+        builder_optimization_level: 3
+      cuda:
+        memory_limit_bytes: null
+        arena_extend_strategy: next_power_of_two
+        convolution_algorithm_search: exhaustive
+        is_tf32_enabled: true
+      coreml:
+        compute_units: all
+        model_format: ml_program
+        specialization_strategy: default
+        is_low_precision_gpu_accumulation_allowed: false
+        model_cache_directory: null
+    triton_url: localhost:8000
+    triton_protocol: http
 ```

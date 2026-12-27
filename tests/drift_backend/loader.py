@@ -1,36 +1,35 @@
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import torch
-from inference_engine import GraphRuntime
+from inference_engine import ModelRuntime, OnnxModelSource
 
-from point_tracker import (
-    StreamTrackingModel,
-    VideoTrackingModel,
-)
+from point_tracker import StreamTrackingState, VideoTrackingModel
+from point_tracker.backends.cotracker3.parameters import CoTracker3Parameters
 from point_tracker.backends.loader import BackendLoader
-from point_tracker.graphs import GraphSpecification, LoadedGraphs
 
 from .configuration import DriftConfiguration
 from .module import DriftModule
-from .video_model import GraphDriftModel
+from .video_model import DriftVideoTrackingModel
 
 
-class DriftLoader(BackendLoader[None, DriftConfiguration]):
+class DriftLoader(BackendLoader[CoTracker3Parameters, DriftConfiguration]):
+    """Stands in for the loader of CoTracker3, whose parameters it takes and ignores."""
+
+    PARAMETERS: type[CoTracker3Parameters] = CoTracker3Parameters
     CONFIGURATION: type[DriftConfiguration] = DriftConfiguration
 
-    def read_checkpoint(self, checkpoint: Path) -> LoadedGraphs[DriftConfiguration]:
-        graph: GraphSpecification = GraphSpecification(
-            role="drift",
+    def read_checkpoint(self, checkpoint: Path) -> tuple[DriftConfiguration, dict[str, OnnxModelSource]]:
+        model: OnnxModelSource = OnnxModelSource(
             module=DriftModule().eval(),
             example_inputs={"steps": torch.arange(4, dtype=torch.float32)},
             output_names=("offsets",),
             dynamic_axes={"steps": {0: "steps"}},
             is_batched=True,
         )
-        return LoadedGraphs(configuration=DriftConfiguration(score=0.75), graphs=(graph,))
+        return DriftConfiguration(score=0.75), {"drift": model}
 
     def assemble(
-        self, configuration: DriftConfiguration, graphs: Mapping[str, GraphRuntime]
-    ) -> tuple[VideoTrackingModel, StreamTrackingModel | None]:
-        return GraphDriftModel(graphs["drift"], configuration.score), None
+        self, configuration: DriftConfiguration, runtimes: Mapping[str, ModelRuntime]
+    ) -> tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]:
+        return DriftVideoTrackingModel(runtimes["drift"], configuration.score), None

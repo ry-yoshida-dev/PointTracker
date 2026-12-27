@@ -4,25 +4,25 @@ import numpy as np
 import pytest
 import torch
 from array_type import Float64Array, UInt8Array
+from image_size import ImageSize
 from PIL import Image
 
 from point_tracker import (
     CoordinatesPointQuery,
-    ImageSize,
     PointFrame,
+    StreamTrackingState,
     TrackEstimate,
-    TrackingDirection,
     TrackingStream,
     VideoFrames,
 )
 from point_tracker.backends.alltracker.checkpoint_configuration import AllTrackerCheckpointConfiguration
-from point_tracker.backends.alltracker.graph_runtimes import AllTrackerGraphRuntimes
 from point_tracker.backends.alltracker.model_frame import AllTrackerModelFrame
-from point_tracker.backends.alltracker.stream_model import AllTrackerStreamTrackingModel
+from point_tracker.backends.alltracker.model_runtimes import AllTrackerModelRuntimes
+from point_tracker.backends.alltracker.stream_state import AllTrackerStreamTrackingState
 from point_tracker.backends.alltracker.video_model import AllTrackerVideoTrackingModel
 from point_tracker.queries import QueryPoints
 
-from .function_graph import FunctionGraph
+from .function_model import FunctionModel
 
 pytest.importorskip("alltracker")
 
@@ -55,15 +55,17 @@ def refine(inputs: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
     }
 
 
-class StubGraphs:
+class StubModels:
     def __init__(self) -> None:
-        self.encoder: FunctionGraph = FunctionGraph(("frames",), ("feature_maps",), encode)
-        self.refiner: FunctionGraph = FunctionGraph(
+        self.encoder: FunctionModel = FunctionModel(("frames",), ("feature_maps",), encode)
+        self.refiner: FunctionModel = FunctionModel(
             ("anchor_feature_map", "window_feature_maps", "coarse_flows", "coarse_logits"),
             ("flows", "visibilities", "confidences", "refined_coarse_flows", "refined_coarse_logits"),
             refine,
         )
-        self.runtimes: AllTrackerGraphRuntimes = AllTrackerGraphRuntimes(encoder=self.encoder, refiner=self.refiner)
+        self.runtimes: AllTrackerModelRuntimes = AllTrackerModelRuntimes(
+            {"encoder": self.encoder, "window_refiner": self.refiner}
+        )
 
 
 def indexed_frames(count: int) -> VideoFrames:
@@ -89,30 +91,30 @@ def test_model_frame_follows_the_demo_size() -> None:
 
 @pytest.mark.parametrize("frame_count", [1, 3, 4, 7, 10])
 def test_offline_tracks_both_directions_from_each_query_frame(frame_count: int) -> None:
-    graphs: StubGraphs = StubGraphs()
+    models: StubModels = StubModels()
     model: AllTrackerVideoTrackingModel = AllTrackerVideoTrackingModel(
-        graphs.runtimes, CONFIGURATION, MODEL_SIZE, frame_batch_size=3
+        models.runtimes, CONFIGURATION, MODEL_SIZE, frame_batch_size=3
     )
     query_frame: int = frame_count // 2
     queries: QueryPoints = QueryPoints(
         frame_indices=np.array([0, query_frame], dtype=np.int64), coordinates=np.array([[5.0, 6.0], [20.0, 10.0]])
     )
 
-    estimate: TrackEstimate = model.track(indexed_frames(frame_count), queries, TrackingDirection.BIDIRECTIONAL)
+    estimate: TrackEstimate = model.track(indexed_frames(frame_count), queries, is_bidirectional=True)
 
     offsets: Float64Array = np.arange(frame_count, dtype=np.float64)
     np.testing.assert_allclose(estimate.coordinates[:, 0, 0], 5.0 + offsets, atol=1e-4)
     np.testing.assert_allclose(estimate.coordinates[:, 1, 1], 10.0 + offsets - query_frame, atol=1e-4)
-    assert len(graphs.encoder.calls) == -(-frame_count // 3)
+    assert len(models.encoder.calls) == -(-frame_count // 3)
 
 
 def test_forward_leaves_frames_before_the_query_untracked() -> None:
     model: AllTrackerVideoTrackingModel = AllTrackerVideoTrackingModel(
-        StubGraphs().runtimes, CONFIGURATION, MODEL_SIZE, frame_batch_size=8
+        StubModels().runtimes, CONFIGURATION, MODEL_SIZE, frame_batch_size=8
     )
     queries: QueryPoints = QueryPoints(frame_indices=np.array([3], dtype=np.int64), coordinates=np.array([[5.0, 6.0]]))
 
-    estimate: TrackEstimate = model.track(indexed_frames(6), queries, TrackingDirection.FORWARD)
+    estimate: TrackEstimate = model.track(indexed_frames(6), queries, is_bidirectional=False)
 
     assert bool(np.isnan(estimate.coordinates[:3]).all())
     np.testing.assert_allclose(estimate.coordinates[3:, 0, 0], [5.0, 6.0, 7.0], atol=1e-4)
@@ -120,9 +122,9 @@ def test_forward_leaves_frames_before_the_query_untracked() -> None:
 
 @pytest.mark.parametrize("frame_count", [2, 5, 9])
 def test_stream_matches_offline_forward_tracking(frame_count: int) -> None:
-    graphs: StubGraphs = StubGraphs()
-    model: AllTrackerStreamTrackingModel = AllTrackerStreamTrackingModel(graphs.runtimes, CONFIGURATION, MODEL_SIZE)
-    stream: TrackingStream = TrackingStream(model.start(), model.default_visibility_threshold)
+    models: StubModels = StubModels()
+    state: StreamTrackingState = AllTrackerStreamTrackingState(models.runtimes, CONFIGURATION, MODEL_SIZE)
+    stream: TrackingStream = TrackingStream(state, AllTrackerVideoTrackingModel.default_visibility_threshold)
     frames: VideoFrames = indexed_frames(frame_count)
     late_frame: int = min(3, frame_count - 1)
     settled: list[PointFrame] = []
@@ -138,7 +140,7 @@ def test_stream_matches_offline_forward_tracking(frame_count: int) -> None:
     settled.extend(stream.finish())
 
     assert [frame.frame_index for frame in settled] == list(range(frame_count))
-    assert len(graphs.encoder.calls) == frame_count
+    assert len(models.encoder.calls) == frame_count
     offsets: Float64Array = np.arange(frame_count, dtype=np.float64)
     np.testing.assert_allclose([frame.coordinates[0, 0] for frame in settled], 5.0 + offsets, atol=1e-4)
     late: list[float] = [frame.coordinates[1, 1] for frame in settled[late_frame:]]

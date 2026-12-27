@@ -2,10 +2,10 @@ import torch
 import torch.nn.functional as functional
 from array_type import Float64Array
 
-from ...result import TrackEstimate
+from ..estimate import TrackEstimate
 from ..frame_window import FrameWindow
 from .checkpoint_configuration import AllTrackerCheckpointConfiguration
-from .graph_runtimes import AllTrackerGraphRuntimes
+from .model_runtimes import AllTrackerModelRuntimes
 from .window_flows import AllTrackerWindowFlows
 
 
@@ -21,7 +21,7 @@ class AllTrackerAnchorRun:
 
     def __init__(
         self,
-        graphs: AllTrackerGraphRuntimes,
+        models: AllTrackerModelRuntimes,
         configuration: AllTrackerCheckpointConfiguration,
         anchor_feature_map: torch.Tensor,
         points: Float64Array,
@@ -31,8 +31,8 @@ class AllTrackerAnchorRun:
 
         Parameters
         ----------
-        graphs : AllTrackerGraphRuntimes
-            Graphs of the checkpoint.
+        models : AllTrackerModelRuntimes
+            Models of the checkpoint.
         configuration : AllTrackerCheckpointConfiguration
             Configuration of the checkpoint.
         anchor_feature_map : torch.Tensor
@@ -40,7 +40,7 @@ class AllTrackerAnchorRun:
         points : Float64Array
             ``(x, y)`` padded model coordinates of the points on the anchor frame, shape (M, 2).
         """
-        self._graphs: AllTrackerGraphRuntimes = graphs
+        self._models: AllTrackerModelRuntimes = models
         self._configuration: AllTrackerCheckpointConfiguration = configuration
         self._window: FrameWindow[torch.Tensor] = FrameWindow(
             configuration.window_frame_count, configuration.window_step
@@ -111,7 +111,7 @@ class AllTrackerAnchorRun:
 
     def _refine_window(self) -> TrackEstimate:
         start, feature_maps = self._window.take()
-        refined: AllTrackerWindowFlows = self._graphs.refine(
+        refined: AllTrackerWindowFlows = self._models.refine(
             self._anchor, torch.stack(feature_maps), *self._initial_state()
         )
         self._previous = refined

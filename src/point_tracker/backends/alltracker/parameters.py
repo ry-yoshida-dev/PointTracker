@@ -16,21 +16,16 @@ class AllTrackerParameters:
     model_size : RequestedModelSize
         Size frames are resized to; none scales the longer side to 1024, as the authors' demo does. Memory grows with
         the fourth power of the side.
-    frame_batch_size : int
-        Frames encoded per call of the frame encoder.
 
     Raises
     ------
     ValueError
-        If ``iteration_count`` or ``frame_batch_size`` is not positive.
+        If ``iteration_count`` is not positive.
     """
 
     iteration_count: int | None = None
     model_size: RequestedModelSize = field(default_factory=RequestedModelSize)
-    frame_batch_size: int = 16
 
     def __post_init__(self) -> None:
         if self.iteration_count is not None and self.iteration_count <= 0:
             raise ValueError(f"iteration_count must be positive. got {self.iteration_count}")
-        if self.frame_batch_size <= 0:
-            raise ValueError(f"frame_batch_size must be positive. got {self.frame_batch_size}")

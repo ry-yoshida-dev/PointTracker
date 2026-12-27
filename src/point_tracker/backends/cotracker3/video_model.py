@@ -1,19 +1,15 @@
-from typing import ClassVar
-
 import numpy as np
 import torch
 from array_type import Float64Array, Int64Array
 from image_size import ImageSize
 
-from ...direction import TrackingDirection
 from ...frames import VideoFrames
 from ...queries import QueryPoints
-from ...result import TrackEstimate
+from ..estimate import TrackEstimate
 from ..video_model import VideoTrackingModel
 from .checkpoint_configuration import CoTracker3CheckpointConfiguration
-from .graph_runtimes import CoTracker3GraphRuntimes
 from .model_frame import CoTracker3ModelFrame
-from .support_grid import CoTracker3SupportGrid
+from .model_runtimes import CoTracker3ModelRuntimes
 
 
 class CoTracker3VideoTrackingModel(VideoTrackingModel):
@@ -25,22 +21,22 @@ class CoTracker3VideoTrackingModel(VideoTrackingModel):
     position and counts as surely visible, as in the authors' predictor.
     """
 
-    VISIBILITY_THRESHOLD: ClassVar[float] = 0.9
+    default_visibility_threshold: float = 0.9
 
     def __init__(
         self,
-        graphs: CoTracker3GraphRuntimes,
+        models: CoTracker3ModelRuntimes,
         configuration: CoTracker3CheckpointConfiguration,
         support_grid_size: int,
         frame_batch_size: int,
     ) -> None:
         """
-        Run the offline checkpoint on its graphs.
+        Run the offline checkpoint on its models.
 
         Parameters
         ----------
-        graphs : CoTracker3GraphRuntimes
-            Graphs of the checkpoint.
+        models : CoTracker3ModelRuntimes
+            Models of the checkpoint.
         configuration : CoTracker3CheckpointConfiguration
             Configuration of the checkpoint.
         support_grid_size : int
@@ -48,26 +44,12 @@ class CoTracker3VideoTrackingModel(VideoTrackingModel):
         frame_batch_size : int
             Frames per call of the encoder.
         """
-        self._graphs: CoTracker3GraphRuntimes = graphs
+        self._models: CoTracker3ModelRuntimes = models
         self._model_size: ImageSize = configuration.model_size
-        self._support_points: Float64Array = CoTracker3SupportGrid(support_grid_size).points(
-            configuration.model_height, configuration.model_width
-        )
+        self._support_points: Float64Array = configuration.support_points(support_grid_size)
         self._frame_batch_size: int = frame_batch_size
 
-    @property
-    def default_visibility_threshold(self) -> float:
-        """
-        Visibility probability from which the authors count a point as visible.
-
-        Returns
-        -------
-        float
-            0.9.
-        """
-        return self.VISIBILITY_THRESHOLD
-
-    def track(self, frames: VideoFrames, queries: QueryPoints, direction: TrackingDirection) -> TrackEstimate:
+    def track(self, frames: VideoFrames, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
         """
         Track the points through the whole video in one window.
 
@@ -77,7 +59,7 @@ class CoTracker3VideoTrackingModel(VideoTrackingModel):
             Frames of the video.
         queries : QueryPoints
             Points with their query frames.
-        direction : TrackingDirection
+        is_bidirectional : bool
             Ignored: every frame is estimated.
 
         Returns
@@ -95,12 +77,12 @@ class CoTracker3VideoTrackingModel(VideoTrackingModel):
         model_coordinates: Float64Array = np.concatenate(
             [model_frame.to_model(queries.coordinates), self._support_points]
         )
-        feature_maps: torch.Tensor = self._graphs.encode(model_frame.prepare(frames), self._frame_batch_size)
+        feature_maps: torch.Tensor = self._models.encode(model_frame.prepare(frames), self._frame_batch_size)
         query_frames_tensor: torch.Tensor = torch.from_numpy(query_frames)
         coordinates_tensor: torch.Tensor = torch.from_numpy(model_coordinates).float()
-        track_support: torch.Tensor = self._graphs.sample(feature_maps, query_frames_tensor, coordinates_tensor)
+        track_support: torch.Tensor = self._models.sample(feature_maps, query_frames_tensor, coordinates_tensor)
         frame_count, track_count = len(frames), len(query_frames)
-        refined, visibility_logits, _ = self._graphs.refine(
+        refined, visibility_logits, _ = self._models.refine(
             feature_maps,
             track_support,
             coordinates_tensor[None].expand(frame_count, track_count, 2).contiguous(),

@@ -1,28 +1,25 @@
-from dataclasses import dataclass
+from typing import ClassVar
 
 import torch
-from inference_engine import GraphRuntime
 
-from ...graphs import BatchedGraph
-from .tensor_name import AllTrackerTensorName
+from ..model_runtimes import ModelRuntimes
 from .window_flows import AllTrackerWindowFlows
 
 
-@dataclass(frozen=True, eq=False)
-class AllTrackerGraphRuntimes:
+class AllTrackerModelRuntimes(ModelRuntimes):
     """
-    The two AllTracker graphs, run by any runtime, with the calls the tracking logic makes of them.
+    The two models of an AllTracker checkpoint with the calls the tracking logic makes of them.
 
     Attributes
     ----------
-    encoder : GraphRuntime
-        Padded frames to feature maps.
-    refiner : GraphRuntime
-        Dense flows, visibility and confidence from an anchor frame over a window of frames.
+    ENCODER : str
+        Role of the model from padded frames to feature maps.
+    WINDOW_REFINER : str
+        Role of the model from an anchor frame and a window to dense flows, visibility and confidence.
     """
 
-    encoder: GraphRuntime
-    refiner: GraphRuntime
+    ENCODER: ClassVar[str] = "encoder"
+    WINDOW_REFINER: ClassVar[str] = "window_refiner"
 
     def encode(self, frames: torch.Tensor, batch_size: int) -> torch.Tensor:
         """
@@ -40,12 +37,7 @@ class AllTrackerGraphRuntimes:
         torch.Tensor
             Feature maps, shape (F, C, H / 8, W / 8), on the CPU in float32.
         """
-        return (
-            BatchedGraph(self.encoder, AllTrackerTensorName.FRAMES, batch_size)
-            .run(frames)[AllTrackerTensorName.FEATURE_MAPS]
-            .float()
-            .cpu()
-        )
+        return self.run_in_batches(self.ENCODER, "frames", frames, batch_size)["feature_maps"].float().cpu()
 
     def refine(
         self,
@@ -73,18 +65,18 @@ class AllTrackerGraphRuntimes:
         AllTrackerWindowFlows
             Estimates of the window, on the CPU in float32.
         """
-        outputs: dict[str, torch.Tensor] = self.refiner.run_tensors(
+        outputs: dict[str, torch.Tensor] = self.runtimes[self.WINDOW_REFINER].run_tensors(
             {
-                AllTrackerTensorName.ANCHOR_FEATURE_MAP: anchor_feature_map,
-                AllTrackerTensorName.WINDOW_FEATURE_MAPS: window_feature_maps,
-                AllTrackerTensorName.COARSE_FLOWS: coarse_flows,
-                AllTrackerTensorName.COARSE_LOGITS: coarse_logits,
+                "anchor_feature_map": anchor_feature_map,
+                "window_feature_maps": window_feature_maps,
+                "coarse_flows": coarse_flows,
+                "coarse_logits": coarse_logits,
             }
         )
         return AllTrackerWindowFlows(
-            flows=outputs[AllTrackerTensorName.FLOWS].float().cpu(),
-            visibilities=outputs[AllTrackerTensorName.VISIBILITIES].float().cpu(),
-            confidences=outputs[AllTrackerTensorName.CONFIDENCES].float().cpu(),
-            coarse_flows=outputs[AllTrackerTensorName.REFINED_COARSE_FLOWS].float().cpu(),
-            coarse_logits=outputs[AllTrackerTensorName.REFINED_COARSE_LOGITS].float().cpu(),
+            flows=outputs["flows"].float().cpu(),
+            visibilities=outputs["visibilities"].float().cpu(),
+            confidences=outputs["confidences"].float().cpu(),
+            coarse_flows=outputs["refined_coarse_flows"].float().cpu(),
+            coarse_logits=outputs["refined_coarse_logits"].float().cpu(),
         )

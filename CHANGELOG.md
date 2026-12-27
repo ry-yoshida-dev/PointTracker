@@ -5,6 +5,85 @@ All notable changes are recorded here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0.0, a minor version may break
 the API.
 
+## [Unreleased]
+
+Tracking results are bit-identical, and existing export directories load. Preset paths are unchanged.
+
+### Changed
+
+- **Breaking:** `TrackerLoader.load` loads a tracker and `TrackerExporter.export` exports one; `PointTrackerSettings`
+  holds values only.
+- **Breaking:** how a tracker runs is one field, `execution`, the `RuntimeSettings` of `inference-engine`, instead of
+  fields inherited from it. Its `batch_size` is the frames encoded at once over a whole video, in place of the
+  `frame_batch_size` each backend had.
+- **Breaking:** `parameters` are checked by `TrackerLoader` and `TrackerExporter`, still before any download, instead of
+  when the settings are made. The errors are the same.
+- **Breaking:** exports go through the checkpoint exporter of `inference-engine`, which needs its version 0.4.0 or
+  later.
+- **Breaking:** `is_bidirectional`, a flag, says whether frames before the query frame are tracked.
+- **Breaking:** a backend opens streams with a function returning a new `StreamTrackingState`, which `PointTracker`
+  takes; `default_visibility_threshold` of `VideoTrackingModel` is an attribute.
+- **Breaking:** `TrackEstimate.with_backward` takes the queries and the function tracking the reversed video, so
+  backends no longer select the points and reverse them themselves.
+- **Breaking:** `weights`, the `WeightsSettings` of `model-downloader`, replaces `weights_path` and `weights_license`, and
+  its `revision` chooses the commit of a Hub file the catalog does not declare. Checkpoints of `TRACKER_WEIGHTS` can be
+  named as in the catalog, as the presets now do; Triton models exported from them are named after that name.
+- **Breaking:** `PointTracker.license`, always set, replaces `use_assessment`; `license_kit.UseAssessment.of(license, use)`
+  gives the requirements of a use. `PointTracker` is a dataclass whose `license` comes before `open_stream`.
+- **Breaking:** needs `WeightsSettings` of `model-downloader`, which its version 0.4.0 does not have.
+- An export made before its checkpoint was recorded is checked as undeclared even if its folder has the name of catalog
+  weights.
+- Loading a tracker imports the code of its backend only.
+
+### Removed
+
+- **Breaking:** `TrackingDirection`, `TrackerCheckpoint`, `StreamTrackingModel` and the `graphs` folder.
+- **Breaking:** the types of `array-type`, `image-size` and `inference-engine` in the package root; import them from
+  there.
+- **Breaking:** the parameter dataclasses and `RequestedModelSize` in the package root, as settings take a
+  mapping; they are in `backends.<backend>.parameters` and `backends.requested_model_size`. `TapirParameters`, in
+  `backends.tapir_parameters`, also replaces `CausalTapirParameters`, which had the same fields.
+- **Breaking:** the `result` folder is `results`.
+
+### Migration
+
+Settings and presets (the `point_tracker` section):
+
+| Before | After |
+| ------ | ----- |
+| `device`, `precision`, `runtime`, `onnx_runtime`, `triton_url`, `triton_protocol` | the same keys under `execution` |
+| `parameters.frame_batch_size: 16` | `execution.batch_size: 16` |
+| `weights_path: facebook/cotracker3/scaled_offline.pth` | `weights: {name: cotracker3-scaled-offline}`; the Hub path works too |
+| `weights_license: MIT` | `weights: {license: MIT}` |
+
+Python:
+
+| Before | After |
+| ------ | ----- |
+| `settings.build(downloader)` | `TrackerLoader.load(settings, downloader)` |
+| `settings.export(directory, GraphExportSettings(...), downloader)` | `TrackerExporter.export(settings, directory, OnnxExportSettings(...), model_downloader=downloader)` |
+| `PointTrackerSettings(..., device=Device.CUDA)`, `settings.device` | `PointTrackerSettings(..., execution=RuntimeSettings(device=Device.CUDA))`, `settings.execution.device` |
+| `settings.backend_parameters`, `TrackerBackend.parameters_type` | `settings.parameters`, `TrackerBackend.loader.PARAMETERS` |
+| `track(TrackingDirection.FORWARD)`, `track(TrackingDirection.BIDIRECTIONAL)` | `track(is_bidirectional=False)`, `track()` |
+| `TRACKER_WEIGHTS.get(TrackerCheckpoint.COTRACKER3_SCALED_OFFLINE)` | `TRACKER_WEIGHTS.get("cotracker3-scaled-offline")` |
+| `from point_tracker import Device, Precision, RuntimeKind, OnnxRuntimeOptions, ...` | `from inference_engine import ...` |
+| `from point_tracker import ImageSize` | `from image_size import ImageSize` |
+| `from point_tracker import BoolArray, Float64Array, Int64Array, UInt8Array` | `from array_type import ...` |
+| `PointTracker(settings, video_model, StreamTrackingModel(open_stream, threshold))` | `PointTracker(settings, video_model, license, open_stream)` |
+| `PointTrackerSettings(weights_path=path, weights_license=License.MIT)` | `PointTrackerSettings(weights=WeightsSettings(name=path, license=License.MIT))` |
+| `tracker.use_assessment` | `UseAssessment.of(tracker.license, use)` |
+
+Internal modules, under `point_tracker`:
+
+| Before | After |
+| ------ | ----- |
+| `result.TrackEstimate`, `result.estimate` | `TrackEstimate` of the package root, `backends.estimate` |
+| `backends.<backend>.graph_runtimes.<Backend>GraphRuntimes(encoder=..., ...)` | `backends.<backend>.model_runtimes.<Backend>ModelRuntimes(runtimes)`, a mapping by role |
+| `graph_role` and `tensor_name` of a backend | the role constants of `<Backend>ModelRuntimes`; tensors have the names the modules of the fork declare |
+| `CoTracker3SupportGrid(size).points(height, width)` | `CoTracker3CheckpointConfiguration.support_points(size)` |
+| `graphs.TrackerExportManifest` | `export.TrackerExportManifest` |
+| `graphs.GraphSpecification`, `graphs.BatchedGraph` | `inference_engine.OnnxModelSource`, `ModelRuntimes.run_in_batches` |
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

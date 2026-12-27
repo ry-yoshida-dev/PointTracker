@@ -1,21 +1,19 @@
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 import torch
 from image_size import ImageSize
-from inference_engine import GraphRuntime
+from inference_engine import ModelRuntime, OnnxModelSource
 
-from ...graphs import GraphSpecification, LoadedGraphs
 from ..loader import BackendLoader
-from ..stream_model import StreamTrackingModel
+from ..stream_state import StreamTrackingState
 from ..video_model import VideoTrackingModel
 from .checkpoint_configuration import TapNextCheckpointConfiguration
-from .graph_role import TapNextGraphRole
-from .graph_runtimes import TapNextGraphRuntimes
+from .model_runtimes import TapNextModelRuntimes
 from .parameters import TapNextParameters
-from .stream_model import TapNextStreamTrackingModel
-from .tensor_name import TapNextTensorName
+from .stream_state import TapNextStreamTrackingState
 from .video_model import TapNextVideoTrackingModel
 
 if TYPE_CHECKING:
@@ -24,17 +22,18 @@ if TYPE_CHECKING:
 
 class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointConfiguration]):
     """
-    Loads BootsTAPNext and TAPNext++ checkpoints with the graphs of the ``tapnet`` package.
+    Loads BootsTAPNext and TAPNext++ checkpoints with ``tapnet.graphs`` of the ``tapnet`` package.
 
-    They become a streaming model and an offline model running the authors' evaluation.
+    They stream, and track whole videos as the authors evaluate them.
     """
 
+    PARAMETERS: type[TapNextParameters] = TapNextParameters
     CONFIGURATION: type[TapNextCheckpointConfiguration] = TapNextCheckpointConfiguration
     EXAMPLE_POINT_COUNT: ClassVar[int] = 2
 
-    def read_checkpoint(self, checkpoint: Path) -> LoadedGraphs[TapNextCheckpointConfiguration]:
+    def read_checkpoint(self, checkpoint: Path) -> tuple[TapNextCheckpointConfiguration, dict[str, OnnxModelSource]]:
         """
-        Load a TAPNext checkpoint as its step and certainty graphs.
+        Load a TAPNext checkpoint as its step and certainty models.
 
         Parameters
         ----------
@@ -44,8 +43,8 @@ class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointCon
 
         Returns
         -------
-        LoadedGraphs[TapNextCheckpointConfiguration]
-            Graphs and configuration of the checkpoint.
+        tuple[TapNextCheckpointConfiguration, dict[str, OnnxModelSource]]
+            Configuration and models of the checkpoint.
 
         Raises
         ------
@@ -68,63 +67,59 @@ class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointCon
             convolution_history=int(convolution_shape[2]),
             lru_width=int(convolution_shape[3]),
         )
-        return LoadedGraphs(configuration=configuration, graphs=self._specifications(graphs))
+        return configuration, self._sources(graphs)
 
     def assemble(
-        self, configuration: TapNextCheckpointConfiguration, graphs: Mapping[str, GraphRuntime]
-    ) -> tuple[VideoTrackingModel, StreamTrackingModel | None]:
+        self, configuration: TapNextCheckpointConfiguration, runtimes: Mapping[str, ModelRuntime]
+    ) -> tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]:
         """
-        Build the offline and streaming models on the graphs.
+        Build the offline model and the streams.
 
         Parameters
         ----------
         configuration : TapNextCheckpointConfiguration
             Configuration of the checkpoint.
-        graphs : Mapping[str, GraphRuntime]
-            The two graphs by role.
+        runtimes : Mapping[str, ModelRuntime]
+            Runtime of every model, by role.
 
         Returns
         -------
-        tuple[VideoTrackingModel, StreamTrackingModel | None]
-            The offline and the streaming model.
+        tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]
+            The offline model and what opens a stream.
 
         Raises
         ------
         ValueError
-            If ``parameters.model_size`` differs from the frame size of exported graphs.
+            If ``parameters.model_size`` differs from the frame size of the exported models.
         """
         self._require_exported_model_size(self._parameters.model_size.size, configuration.model_size)
-        runtimes: TapNextGraphRuntimes = TapNextGraphRuntimes(
-            step=graphs[TapNextGraphRole.STEP], certainty=graphs[TapNextGraphRole.CERTAINTY]
-        )
+        models: TapNextModelRuntimes = TapNextModelRuntimes(runtimes)
         is_weighted: bool = self._parameters.is_certainty_weighted
         return (
-            TapNextVideoTrackingModel(runtimes, configuration, is_weighted),
-            TapNextStreamTrackingModel(runtimes, configuration, is_weighted),
+            TapNextVideoTrackingModel(models, configuration, is_weighted),
+            partial(TapNextStreamTrackingState, models, configuration, is_weighted),
         )
 
-    def _specifications(self, graphs: "TapNextGraphs") -> tuple[GraphSpecification, ...]:
+    def _sources(self, graphs: "TapNextGraphs") -> dict[str, OnnxModelSource]:
         step_inputs: dict[str, torch.Tensor] = graphs.step.example_inputs(self.EXAMPLE_POINT_COUNT)
         with torch.no_grad():
             step_outputs: tuple[torch.Tensor, ...] = graphs.step(*step_inputs.values())
-        return (
-            GraphSpecification(
-                role=TapNextGraphRole.STEP,
+        return {
+            TapNextModelRuntimes.STEP: OnnxModelSource(
                 module=graphs.step,
                 example_inputs=step_inputs,
                 output_names=graphs.step.output_names,
                 dynamic_axes=graphs.step.dynamic_axes,
                 is_batched=False,
             ),
-            GraphSpecification(
-                role=TapNextGraphRole.CERTAINTY,
+            TapNextModelRuntimes.CERTAINTY: OnnxModelSource(
                 module=graphs.certainty,
                 example_inputs={
-                    TapNextTensorName.TRACKS: step_outputs[0],
-                    TapNextTensorName.TRACK_LOGITS: step_outputs[1],
+                    "tracks": step_outputs[0],
+                    "track_logits": step_outputs[1],
                 },
                 output_names=graphs.certainty.output_names,
                 dynamic_axes=graphs.certainty.dynamic_axes,
                 is_batched=False,
             ),
-        )
+        }

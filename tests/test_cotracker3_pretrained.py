@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import torch
 from cotracker.predictor import CoTrackerOnlinePredictor, CoTrackerPredictor
-from model_downloader import ModelDownloader
+from model_downloader import ModelDownloader, WeightsSettings
 from PIL import Image
 
 from point_tracker import (
@@ -16,6 +16,7 @@ from point_tracker import (
     PointTrackerSettings,
     PointTracks,
     TrackerBackend,
+    TrackerLoader,
     TrackingSession,
     TrackingStream,
     VideoFrames,
@@ -32,15 +33,17 @@ pytestmark = pytest.mark.slow
 
 
 def hub_file(name: str) -> str:
-    return str(CheckpointFile.resolve(f"facebook/cotracker3/{name}", ModelDownloader()).path)
+    return str(CheckpointFile.resolve(WeightsSettings(name=f"facebook/cotracker3/{name}"), ModelDownloader()).path)
 
 
 def test_offline_matches_the_authors_predictor(video_path: Path) -> None:
 
     video: VideoFrames = sample_video(video_path, FRAME_SIZE, 12)
-    tracker: PointTracker = PointTrackerSettings(
-        backend=TrackerBackend.COTRACKER3, weights_path="facebook/cotracker3/scaled_offline.pth"
-    ).build()
+    tracker: PointTracker = TrackerLoader.load(
+        PointTrackerSettings(
+            backend=TrackerBackend.COTRACKER3, weights=WeightsSettings(name="facebook/cotracker3/scaled_offline.pth")
+        )
+    )
     session: TrackingSession = tracker.start_session(video)
     session.add_points(0, CoordinatesPointQuery.from_coordinates(POINTS[:2]))
     session.add_points(5, CoordinatesPointQuery.from_coordinates(POINTS[2:]))
@@ -58,9 +61,11 @@ def test_offline_matches_the_authors_predictor(video_path: Path) -> None:
 def test_stream_matches_the_authors_online_predictor(video_path: Path, frame_count: int) -> None:
 
     video: VideoFrames = sample_video(video_path, FRAME_SIZE, frame_count)
-    tracker: PointTracker = PointTrackerSettings(
-        backend=TrackerBackend.COTRACKER3, weights_path="facebook/cotracker3/scaled_online.pth"
-    ).build()
+    tracker: PointTracker = TrackerLoader.load(
+        PointTrackerSettings(
+            backend=TrackerBackend.COTRACKER3, weights=WeightsSettings(name="facebook/cotracker3/scaled_online.pth")
+        )
+    )
     stream: TrackingStream = tracker.start_stream()
     settled: list[PointFrame] = []
     for index, pixels in enumerate(video):

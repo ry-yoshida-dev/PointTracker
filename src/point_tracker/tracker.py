@@ -1,56 +1,43 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 
-from license_kit import UseAssessment
+from license_kit import LicenseExpression
 
-from .backends import StreamTrackingModel, VideoTrackingModel
-from .direction import TrackingDirection
+from .backends import StreamTrackingState, VideoTrackingModel
 from .frames import FrameInput, VideoFrames
 from .queries import PointQuery
-from .result import PointTracks
+from .results import PointTracks
 from .session import TrackingSession
 from .settings import PointTrackerSettings
 from .stream import TrackingStream
 
 
+@dataclass(frozen=True, eq=False)
 class PointTracker:
     """
     Tracks points through videos with one model, whatever its backend.
 
     ``start_session`` takes a whole video, on any frame of which points may be queried and tracked in both
     directions; ``start_stream`` takes frames one by one as they arrive, for backends able to stream. Build trackers
-    with ``PointTrackerSettings.build``.
+    with ``TrackerLoader``.
 
     Attributes
     ----------
     settings : PointTrackerSettings
-        Settings the tracker was built with.
-    use_assessment : UseAssessment | None
-        Assessment of the intended use of the weights, holding the requirements (attribution, notices) the use brings
-        into effect; None when the ``ModelDownloader`` the tracker was built with has no use policy.
+        Settings the tracker was loaded with.
+    video_model : VideoTrackingModel
+        Model tracking whole videos.
+    license : LicenseExpression
+        License of the weights with the terms of their training datasets; ``license_kit.UseAssessment.of`` lists what a
+        use of them requires.
+    open_stream : Callable[[], StreamTrackingState] | None
+        Opens the state of a new stream; None for a backend or checkpoint that cannot stream.
     """
 
-    def __init__(
-        self,
-        settings: PointTrackerSettings,
-        video_model: VideoTrackingModel,
-        stream_model: StreamTrackingModel | None,
-    ) -> None:
-        """
-        Assemble a tracker from its models.
-
-        Parameters
-        ----------
-        settings : PointTrackerSettings
-            Settings the tracker was built with.
-        video_model : VideoTrackingModel
-            Model tracking whole videos.
-        stream_model : StreamTrackingModel | None
-            Model tracking streams; ``None`` for a backend or checkpoint that cannot stream.
-        """
-        self.settings: PointTrackerSettings = settings
-        self.use_assessment: UseAssessment | None = None
-        self._video_model: VideoTrackingModel = video_model
-        self._stream_model: StreamTrackingModel | None = stream_model
+    settings: PointTrackerSettings
+    video_model: VideoTrackingModel
+    license: LicenseExpression
+    open_stream: Callable[[], StreamTrackingState] | None = None
 
     @property
     def is_streaming_supported(self) -> bool:
@@ -62,7 +49,7 @@ class PointTracker:
         bool
             True if the model can track frames one by one.
         """
-        return self._stream_model is not None
+        return self.open_stream is not None
 
     @property
     def visibility_threshold(self) -> float:
@@ -76,7 +63,7 @@ class PointTracker:
         """
         if self.settings.visibility_threshold is not None:
             return self.settings.visibility_threshold
-        return self._video_model.default_visibility_threshold
+        return self.video_model.default_visibility_threshold
 
     def start_session(self, frames: Sequence[FrameInput] | VideoFrames) -> TrackingSession:
         """
@@ -98,7 +85,7 @@ class PointTracker:
             If there is no frame or the frames differ in size.
         """
         video: VideoFrames = frames if isinstance(frames, VideoFrames) else VideoFrames.from_inputs(frames)
-        return TrackingSession(self._video_model, video, self.visibility_threshold)
+        return TrackingSession(self.video_model, video, self.visibility_threshold)
 
     def start_stream(self) -> TrackingStream:
         """
@@ -114,16 +101,16 @@ class PointTracker:
         ValueError
             If the backend or checkpoint cannot stream.
         """
-        if self._stream_model is None:
-            raise ValueError(f"{self.settings.weights_path} of {self.settings.backend} cannot stream.")
-        return TrackingStream(self._stream_model.start(), self.visibility_threshold)
+        if self.open_stream is None:
+            raise ValueError(f"{self.settings.weights.name} of {self.settings.backend} cannot stream.")
+        return TrackingStream(self.open_stream(), self.visibility_threshold)
 
     def track(
         self,
         frames: Sequence[FrameInput] | VideoFrames,
         query: PointQuery,
         frame_index: int = 0,
-        direction: TrackingDirection = TrackingDirection.BIDIRECTIONAL,
+        is_bidirectional: bool = True,
     ) -> PointTracks:
         """
         Track the points of one query through a whole video.
@@ -136,8 +123,8 @@ class PointTracker:
             Points to track.
         frame_index : int, optional
             Frame the query is drawn on.
-        direction : TrackingDirection, optional
-            Whether the points are tracked on every frame or from ``frame_index`` on.
+        is_bidirectional : bool, optional
+            Whether the points are tracked on every frame; False tracks them from ``frame_index`` on.
 
         Returns
         -------
@@ -146,4 +133,4 @@ class PointTracker:
         """
         session: TrackingSession = self.start_session(frames)
         session.add_points(frame_index, query)
-        return session.track(direction)
+        return session.track(is_bidirectional)

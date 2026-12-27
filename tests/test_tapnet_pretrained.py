@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 import torch
 from array_type import BoolArray, Float64Array
-from model_downloader import ModelDownloader
+from model_downloader import ModelDownloader, WeightsSettings
 from PIL import Image
 from tapnet.tapnext.tapnext_torch import TAPNext
 from tapnet.torch.tapir_model import TAPIR
@@ -24,7 +24,7 @@ from point_tracker import (
     PointTrackerSettings,
     PointTracks,
     TrackerBackend,
-    TrackingDirection,
+    TrackerLoader,
     TrackingSession,
     TrackingStream,
     VideoFrames,
@@ -47,7 +47,7 @@ TOLERANCE_PIXELS: float = 1e-2
 
 
 def hub_file(name: str) -> Path:
-    return CheckpointFile.resolve(f"google/tapnet/{name}", ModelDownloader()).path
+    return CheckpointFile.resolve(WeightsSettings(name=f"google/tapnet/{name}"), ModelDownloader()).path
 
 
 def model_frames(video: VideoFrames) -> torch.Tensor:
@@ -85,7 +85,9 @@ def test_tapir_matches_the_authors_model(video_path: Path) -> None:
     del model
     gc.collect()
 
-    tracker: PointTracker = PointTrackerSettings(backend=TrackerBackend.TAPIR, weights_path=str(checkpoint)).build()
+    tracker: PointTracker = TrackerLoader.load(
+        PointTrackerSettings(backend=TrackerBackend.TAPIR, weights=WeightsSettings(name=str(checkpoint)))
+    )
     session: TrackingSession = tracker.start_session(video)
     session.add_points(0, CoordinatesPointQuery.from_coordinates(POINTS))
     session.add_points(LATE_FRAME, CoordinatesPointQuery.from_coordinates(LATE_POINTS))
@@ -109,9 +111,9 @@ def test_causal_tapir_stream_matches_the_authors_online_model(video_path: Path) 
     del model
     gc.collect()
 
-    tracker: PointTracker = PointTrackerSettings(
-        backend=TrackerBackend.CAUSAL_TAPIR, weights_path=str(checkpoint)
-    ).build()
+    tracker: PointTracker = TrackerLoader.load(
+        PointTrackerSettings(backend=TrackerBackend.CAUSAL_TAPIR, weights=WeightsSettings(name=str(checkpoint)))
+    )
     stream: TrackingStream = tracker.start_stream()
     query: CoordinatesPointQuery = CoordinatesPointQuery.from_coordinates(POINTS)
     settled: list[PointFrame] = list(stream.push(Image.fromarray(video.pixels[0]), query))
@@ -192,11 +194,13 @@ def test_tapnext_matches_the_authors_model(video_path: Path) -> None:
     del model
     gc.collect()
 
-    tracker: PointTracker = PointTrackerSettings(backend=TrackerBackend.TAPNEXT, weights_path=str(checkpoint)).build()
+    tracker: PointTracker = TrackerLoader.load(
+        PointTrackerSettings(backend=TrackerBackend.TAPNEXT, weights=WeightsSettings(name=str(checkpoint)))
+    )
     session: TrackingSession = tracker.start_session(video)
     session.add_points(0, CoordinatesPointQuery.from_coordinates(POINTS))
     session.add_points(LATE_FRAME, CoordinatesPointQuery.from_coordinates(LATE_POINTS))
-    result: PointTracks = session.track(TrackingDirection.FORWARD)
+    result: PointTracks = session.track(is_bidirectional=False)
 
     is_tracked: BoolArray = np.arange(FRAME_COUNT)[:, None] >= np.array(frame_indices)[None, :]
     np.testing.assert_allclose(

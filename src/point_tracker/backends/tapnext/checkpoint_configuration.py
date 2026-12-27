@@ -7,11 +7,10 @@ from image_size import ImageSize
 @dataclass(frozen=True)
 class TapNextCheckpointConfiguration:
     """
-    What the tracking logic around the TAPNext graphs needs of a checkpoint, saved with its exports.
+    What the tracking logic around the TAPNext models needs of a checkpoint, saved with its exports.
 
     BootsTAPNext and TAPNext++ run at 256x256 by default; the TAPNext++ 512 checkpoint needs a 512x512 model size,
-    which its checkpoint does not record. A point counts as visible from a score of 0.5, i.e. a positive visibility
-    logit.
+    which its checkpoint does not record.
 
     Attributes
     ----------
@@ -39,7 +38,6 @@ class TapNextCheckpointConfiguration:
     """
 
     DEFAULT_MODEL_SIZE: ClassVar[ImageSize] = ImageSize(width=256, height=256)
-    VISIBILITY_THRESHOLD: ClassVar[float] = 0.5
 
     model_height: int
     model_width: int

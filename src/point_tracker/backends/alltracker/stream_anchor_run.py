@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from array_type import Float64Array
 
+from ..estimate import TrackEstimate
 from .anchor_run import AllTrackerAnchorRun
 
 
@@ -40,23 +41,19 @@ class AllTrackerStreamAnchorRun:
         """
         return self.anchor_frame + self.run.settled_count
 
-    def store(self, first_frame: int, coordinates: Float64Array, scores: Float64Array) -> None:
+    def store(self, estimate: TrackEstimate) -> None:
         """
         Keep estimates of the run until every run has settled their frames.
 
         Parameters
         ----------
-        first_frame : int
-            Frame of the first estimate, counted from the anchor frame.
-        coordinates : Float64Array
-            ``(x, y)`` padded model coordinates, shape (F, M, 2).
-        scores : Float64Array
-            Visibility scores, shape (F, M).
+        estimate : TrackEstimate
+            Settled frames counted from the anchor frame, in padded model coordinates.
         """
-        for offset in range(coordinates.shape[0]):
-            frame: int = self.anchor_frame + first_frame + offset
-            self.coordinates[frame] = coordinates[offset]
-            self.scores[frame] = scores[offset]
+        for offset in range(estimate.frame_count):
+            frame: int = self.anchor_frame + estimate.first_frame_index + offset
+            self.coordinates[frame] = estimate.coordinates[offset]
+            self.scores[frame] = estimate.visibility_scores[offset]
 
     def take(self, frame: int) -> tuple[Float64Array, Float64Array]:
         """

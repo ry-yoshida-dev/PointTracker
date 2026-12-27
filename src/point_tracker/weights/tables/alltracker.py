@@ -20,7 +20,6 @@ Pinned to the commit read in December 2026; the digests are the Hub's LFS object
 from license_kit import DatasetTerms, License, LicenseCombination, WorkOrigin
 from model_downloader import ModelWeights
 
-from ..checkpoint import TrackerCheckpoint
 from ..checkpoint_repository import CheckpointRepository
 from ..unestablished_training_data import UNESTABLISHED_TRAINING_DATA
 
@@ -36,7 +35,7 @@ _LICENSE_WITH_DATASET_MIX: LicenseCombination = LicenseCombination(parts=(Licens
 
 ALLTRACKER_WEIGHTS: tuple[ModelWeights, ...] = (
     _REPOSITORY.weights(
-        TrackerCheckpoint.ALLTRACKER,
+        "alltracker",
         filename="alltracker.pth",
         sha256="ffd9ebcfb6d206d594b646999a150540f92c049cf9b2bf940facf7123f62aa1d",
         size_bytes=66005722,
@@ -45,7 +44,7 @@ ALLTRACKER_WEIGHTS: tuple[ModelWeights, ...] = (
         training_datasets=(DatasetTerms.IMAGENET_1K,),
     ),
     _REPOSITORY.weights(
-        TrackerCheckpoint.ALLTRACKER_KUBRIC,
+        "alltracker-kubric",
         filename="alltracker_kub.pth",
         sha256="4c7841a5263d78a1f229f97907841b772d4149aea0235ed24c04be0f3f8e9e40",
         size_bytes=66008282,
@@ -54,7 +53,7 @@ ALLTRACKER_WEIGHTS: tuple[ModelWeights, ...] = (
         training_datasets=(DatasetTerms.IMAGENET_1K,),
     ),
     _REPOSITORY.weights(
-        TrackerCheckpoint.ALLTRACKER_TINY,
+        "alltracker-tiny",
         filename="alltracker_tiny.pth",
         sha256="43991b4fcee5bec0f828e7cc556ef3cfa379fc44874f56ccb531f59f5aaf234e",
         size_bytes=25236708,
@@ -62,7 +61,7 @@ ALLTRACKER_WEIGHTS: tuple[ModelWeights, ...] = (
         origin=_ORIGIN,
     ),
     _REPOSITORY.weights(
-        TrackerCheckpoint.ALLTRACKER_TINY_KUBRIC,
+        "alltracker-tiny-kubric",
         filename="alltracker_tiny_kub.pth",
         sha256="78b1faff75c20dfdbcb7b4c28eb4021b94349fd7fd5edfa86728475b9d0d3d96",
         size_bytes=25236708,

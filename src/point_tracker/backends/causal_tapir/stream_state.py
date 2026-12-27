@@ -5,13 +5,13 @@ from array_type import Float64Array, UInt8Array
 from image_size import ImageSize
 
 from ...frames import VideoFrames
-from ...result import TrackEstimate
+from ..estimate import TrackEstimate
 from ..stream_state import StreamTrackingState
 from ..tapir_logits import TapirLogits
 from ..tapnet_model_frame import TapnetModelFrame
 from .checkpoint_configuration import CausalTapirCheckpointConfiguration
-from .graph_runtimes import CausalTapirGraphRuntimes
 from .history import CausalTapirPointHistory
+from .model_runtimes import CausalTapirModelRuntimes
 
 
 class CausalTapirStreamTrackingState(StreamTrackingState):
@@ -27,7 +27,7 @@ class CausalTapirStreamTrackingState(StreamTrackingState):
 
     def __init__(
         self,
-        graphs: CausalTapirGraphRuntimes,
+        models: CausalTapirModelRuntimes,
         configuration: CausalTapirCheckpointConfiguration,
         point_batch_size: int,
     ) -> None:
@@ -36,14 +36,14 @@ class CausalTapirStreamTrackingState(StreamTrackingState):
 
         Parameters
         ----------
-        graphs : CausalTapirGraphRuntimes
-            Graphs of the checkpoint.
+        models : CausalTapirModelRuntimes
+            Models of the checkpoint.
         configuration : CausalTapirCheckpointConfiguration
             Configuration of the checkpoint.
         point_batch_size : int
             Points per call of the step.
         """
-        self._graphs: CausalTapirGraphRuntimes = graphs
+        self._models: CausalTapirModelRuntimes = models
         self._configuration: CausalTapirCheckpointConfiguration = configuration
         self._point_batch_size: int = point_batch_size
         self._model_frame: TapnetModelFrame | None = None
@@ -80,7 +80,7 @@ class CausalTapirStreamTrackingState(StreamTrackingState):
             model_coordinates: Float64Array = model_frame.to_model(new_coordinates)
             points: torch.Tensor = torch.from_numpy(model_coordinates[:, ::-1].copy()).float()
             started: list[CausalTapirPointHistory] = [
-                self._graphs.start(self._configuration, model_input, points[start : start + self._point_batch_size])
+                self._models.start(self._configuration, model_input, points[start : start + self._point_batch_size])
                 for start in range(0, len(points), self._point_batch_size)
             ]
             self._history = CausalTapirPointHistory.concatenate(
@@ -92,7 +92,7 @@ class CausalTapirStreamTrackingState(StreamTrackingState):
         if history is None:
             return TrackEstimate.untracked(frame_index, 1, 0)
         chunks: list[tuple[TapirLogits, CausalTapirPointHistory]] = [
-            self._graphs.track(model_input, history.rows(start, start + self._point_batch_size))
+            self._models.track(model_input, history.rows(start, start + self._point_batch_size))
             for start in range(0, history.point_count, self._point_batch_size)
         ]
         self._history = CausalTapirPointHistory.concatenate([chunk[1] for chunk in chunks])

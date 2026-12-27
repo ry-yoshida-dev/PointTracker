@@ -3,8 +3,9 @@ import pytest
 from array_type import BoolArray, Float64Array
 from geometry import Box2D, Box2DFormat
 from image_container import BinaryImage
+from image_size import ImageSize
 
-from point_tracker import CoordinatesPointQuery, DensePointQuery, GridLayout, GridPointQuery, ImageSize, MaskPointQuery
+from point_tracker import CoordinatesPointQuery, DensePointQuery, GridLayout, GridPointQuery, MaskPointQuery
 from point_tracker.queries import QueryPoints
 
 SIZE: ImageSize = ImageSize(width=10, height=6)

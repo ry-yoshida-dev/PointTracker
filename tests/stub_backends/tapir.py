@@ -4,11 +4,10 @@ import torch
 from image_size import ImageSize
 
 from point_tracker.backends.tapir.feature_levels import TapirFeatureLevels
-from point_tracker.backends.tapir.graph_role import TapirGraphRole
-from point_tracker.backends.tapir.graph_runtimes import TapirGraphRuntimes
+from point_tracker.backends.tapir.model_runtimes import TapirModelRuntimes
 from point_tracker.backends.tapir.video_model import TapirVideoTrackingModel
 
-from ..function_graph import FunctionGraph
+from ..function_model import FunctionModel
 from .values import CONFIDENT, IMAGE_SIZE, SIZE
 
 
@@ -21,18 +20,18 @@ class StubTapir:
     )
 
     def __init__(self) -> None:
-        self.graphs: dict[str, FunctionGraph] = {}
+        self.models: dict[str, FunctionModel] = {}
         for size in self.LEVELS.distinct:
-            self.graphs[TapirGraphRole.ENCODER.at(size)] = FunctionGraph(
+            self.models[TapirModelRuntimes.at(TapirModelRuntimes.ENCODER, size)] = FunctionModel(
                 ("frames",), ("low_resolution_features", "high_resolution_features"), self._encode
             )
-            self.graphs[TapirGraphRole.QUERY_SAMPLER.at(size)] = FunctionGraph(
+            self.models[TapirModelRuntimes.at(TapirModelRuntimes.QUERY_SAMPLER, size)] = FunctionModel(
                 ("low_resolution_features", "high_resolution_features", "query_points"),
                 ("low_resolution_query_features", "high_resolution_query_features"),
                 self._sample,
             )
         for size in self.LEVELS.refinements:
-            self.graphs[TapirGraphRole.TRACK_REFINER.at(size)] = FunctionGraph(
+            self.models[TapirModelRuntimes.at(TapirModelRuntimes.TRACK_REFINER, size)] = FunctionModel(
                 (
                     "low_resolution_features",
                     "high_resolution_features",
@@ -45,7 +44,7 @@ class StubTapir:
                 ("refined_tracks", "refined_occlusion_logits", "refined_expected_distance_logits"),
                 self._refine,
             )
-        self.graphs[TapirGraphRole.INITIAL_ESTIMATOR] = FunctionGraph(
+        self.models[TapirModelRuntimes.INITIAL_ESTIMATOR] = FunctionModel(
             ("low_resolution_features", "low_resolution_query_features", "query_points"),
             ("tracks", "occlusion_logits", "expected_distance_logits"),
             self._estimate,
@@ -53,7 +52,7 @@ class StubTapir:
 
     def model(self, frame_batch_size: int, point_batch_size: int) -> TapirVideoTrackingModel:
         return TapirVideoTrackingModel(
-            TapirGraphRuntimes(self.graphs), IMAGE_SIZE, self.LEVELS, frame_batch_size, point_batch_size
+            TapirModelRuntimes(self.models), IMAGE_SIZE, self.LEVELS, frame_batch_size, point_batch_size
         )
 
     @staticmethod

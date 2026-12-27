@@ -4,8 +4,8 @@
 
 Where the checkpoints come from. `TRACKER_WEIGHTS` is the [ModelDownloader](https://github.com/ry-yoshida-dev/ModelDownloader)
 `ModelCatalog` of every checkpoint the presets name: its Hugging Face file pinned to a commit, SHA-256 digest and size,
-the weights license, the training data whose terms join it, and the origin to credit. `weights_path` names them by Hub
-path; the catalog lists them by `TrackerCheckpoint`.
+the weights license, the training data whose terms join it, and the origin to credit. `weights.name` of the settings
+names them as the catalog does, e.g. `cotracker3-scaled-offline`; their Hub path finds the same declaration.
 
 Whether the terms of training data reach trained weights is legally unsettled, so what they leave open, or what is not
 published, is `Permission.UNSPECIFIED` rather than guessed:
@@ -26,8 +26,7 @@ published in an Apache-2.0 repository without separate ones.
 | Component | Description |
 | --------- | ----------- |
 | [catalog.py](./catalog.py) | `TRACKER_WEIGHTS`: the catalog of the preset checkpoints. |
-| [checkpoint.py](./checkpoint.py) | `TrackerCheckpoint`: the names of those checkpoints. |
-| [checkpoint_file.py](./checkpoint_file.py) | `CheckpointFile`: finds the file of a `weights_path`, local or on the Hub, checking its use. |
+| [checkpoint_file.py](./checkpoint_file.py) | `CheckpointFile`: finds the file `WeightsSettings` name, local, of the catalog or on the Hub, checking its use. |
 | [checkpoint_repository.py](./checkpoint_repository.py) | `CheckpointRepository`: a pinned Hub repository, declaring each of its checkpoints. |
 | [unestablished_training_data.py](./unestablished_training_data.py) | `UNESTABLISHED_TRAINING_DATA`: the terms of training data that is unpublished or that `license_kit` does not define. |
 | [tables/](./tables/README.md) | The checkpoints of each repository, with their sources. |
@@ -35,8 +34,8 @@ published in an Apache-2.0 repository without separate ones.
 ## Examples
 
 ```python
-from point_tracker import TRACKER_WEIGHTS, TrackerCheckpoint
+from point_tracker import TRACKER_WEIGHTS
 
-weights = TRACKER_WEIGHTS.get(TrackerCheckpoint.COTRACKER3_SCALED_OFFLINE)
+weights = TRACKER_WEIGHTS.get("cotracker3-scaled-offline")
 print(weights.origin.authors, weights.file.sources, weights.license)
 ```

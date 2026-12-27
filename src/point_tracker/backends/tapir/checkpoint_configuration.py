@@ -7,7 +7,7 @@ from image_size import ImageSize
 @dataclass(frozen=True)
 class TapirCheckpointConfiguration:
     """
-    What the tracking logic around the TAPIR graphs needs of a checkpoint, saved with its exports.
+    What the tracking logic around the TAPIR models needs of a checkpoint, saved with its exports.
 
     The feature levels follow from the model size as the authors define them (``TapirConfig.for_video_size``). The
     released checkpoints were trained at 256x256 and refine 4 times per level by default.
@@ -19,7 +19,7 @@ class TapirCheckpointConfiguration:
     model_width : int
         Width in pixels frames are resized to.
     iteration_count : int
-        Refinement iterations per feature level, fixed in the exported graphs.
+        Refinement iterations per feature level, fixed in the exported models.
 
     Raises
     ------

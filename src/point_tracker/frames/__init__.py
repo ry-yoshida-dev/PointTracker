@@ -1,4 +1,3 @@
-from .input import FrameInput
-from .video import VideoFrames
+from .video import FrameInput, VideoFrames
 
 __all__ = ["FrameInput", "VideoFrames"]

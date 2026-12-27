@@ -1,59 +1,22 @@
-import dataclasses
+import subprocess
+import sys
 
 import pytest
 import torch
+from dataclass_initializer import DataclassInitializer
+from image_size import ImageSize
+from inference_engine import RuntimeSettings
+from model_downloader import WeightsSettings
 
-from point_tracker import (
-    AllTrackerParameters,
-    CausalTapirParameters,
-    CoTracker3Parameters,
-    ImageSize,
-    PointTrackerSettings,
-    RequestedModelSize,
-    RuntimeKind,
-    TapirParameters,
-    TapNextParameters,
-    TrackerBackend,
-)
-from point_tracker.backends import TrackerParameters
+from point_tracker import PointTrackerSettings, TrackerBackend
+from point_tracker.backends.tapir_parameters import TapirParameters
 from point_tracker.backends.tapnext.checkpoint_configuration import TapNextCheckpointConfiguration
 from point_tracker.backends.tapnext.recurrent_state import TapNextRecurrentState
 
 
-def settings_of(backend: TrackerBackend, parameters: dict[str, object | None]) -> PointTrackerSettings:
-    return PointTrackerSettings(backend=backend, parameters=parameters, weights_path="unused.pth")
-
-
-@pytest.mark.parametrize(
-    ("backend", "expected"),
-    [
-        (TrackerBackend.COTRACKER3, CoTracker3Parameters()),
-        (TrackerBackend.TAPIR, TapirParameters()),
-        (TrackerBackend.CAUSAL_TAPIR, CausalTapirParameters()),
-        (TrackerBackend.TAPNEXT, TapNextParameters()),
-        (TrackerBackend.ALLTRACKER, AllTrackerParameters()),
-    ],
-)
-def test_parameters_default_to_those_of_the_backend(backend: TrackerBackend, expected: object) -> None:
-    assert settings_of(backend, {}).backend_parameters == expected
-
-
-def test_parameters_are_built_from_the_section() -> None:
-    settings: PointTrackerSettings = settings_of(
-        TrackerBackend.TAPIR, {"model_size": {"width": 512, "height": 256}, "point_batch_size": 8}
-    )
-
-    parameters: TrackerParameters = settings.backend_parameters
-    assert parameters == TapirParameters(model_size=RequestedModelSize(width=512, height=256), point_batch_size=8)
-    assert isinstance(parameters, TapirParameters) and parameters.model_size.size == ImageSize(width=512, height=256)
-
-
-def test_settings_are_equal_when_their_built_parameters_are() -> None:
-    settings: PointTrackerSettings = settings_of(TrackerBackend.COTRACKER3, {})
-
-    assert settings == settings_of(TrackerBackend.COTRACKER3, {"iteration_count": None})
-    assert settings != settings_of(TrackerBackend.COTRACKER3, {"iteration_count": 2})
-    assert dataclasses.replace(settings, runtime=RuntimeKind.ONNX).backend_parameters == settings.backend_parameters
+@pytest.mark.parametrize("backend", TrackerBackend)
+def test_every_backend_has_a_loader_taking_its_default_parameters(backend: TrackerBackend) -> None:
+    backend.loader({}, RuntimeSettings())
 
 
 @pytest.mark.parametrize(
@@ -72,7 +35,41 @@ def test_parameters_the_backend_cannot_apply_are_rejected(
     backend: TrackerBackend, parameters: dict[str, object | None]
 ) -> None:
     with pytest.raises(ValueError):
-        settings_of(backend, parameters)
+        backend.loader(parameters, RuntimeSettings())
+
+
+def test_a_requested_model_size_is_built_from_its_section() -> None:
+    section: dict[str, object | None] = {"model_size": {"width": 512, "height": 256}, "point_batch_size": 8}
+
+    parameters: TapirParameters = DataclassInitializer.build(TapirParameters, section)
+
+    assert parameters.model_size.size == ImageSize(width=512, height=256) and TapirParameters().model_size.size is None
+    TrackerBackend.TAPIR.loader(section, RuntimeSettings())
+
+
+def test_parameters_of_another_type_are_rejected() -> None:
+    with pytest.raises(TypeError):
+        TrackerBackend.TAPIR.loader({"point_batch_size": "8"}, RuntimeSettings())
+
+
+def test_visibility_threshold_out_of_range_is_rejected() -> None:
+    with pytest.raises(ValueError, match="visibility_threshold"):
+        PointTrackerSettings(
+            backend=TrackerBackend.TAPIR, weights=WeightsSettings(name="unused.pth"), visibility_threshold=1.5
+        )
+
+
+def test_choosing_a_backend_imports_no_other() -> None:
+    script: str = """
+import sys
+from point_tracker import TrackerBackend
+
+TrackerBackend.TAPNEXT.loader
+loaded = {name.split(".")[2] for name in sys.modules if name.startswith("point_tracker.backends.")}
+assert loaded & {backend.value for backend in TrackerBackend} == {"tapnext"}, loaded
+assert not {"cotracker", "tapnet", "alltracker"} & set(sys.modules)
+"""
+    subprocess.run([sys.executable, "-c", script], check=True)
 
 
 def test_new_tapnext_queries_start_from_zero_states_of_the_running_type() -> None:

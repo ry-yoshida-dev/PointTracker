@@ -1,21 +1,19 @@
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 import torch
 from image_size import ImageSize
-from inference_engine import GraphRuntime
+from inference_engine import ModelRuntime, OnnxModelSource
 
-from ...graphs import GraphSpecification, LoadedGraphs
 from ..loader import BackendLoader
-from ..stream_model import StreamTrackingModel
+from ..stream_state import StreamTrackingState
 from ..video_model import VideoTrackingModel
 from .checkpoint_configuration import AllTrackerCheckpointConfiguration
-from .graph_role import AllTrackerGraphRole
-from .graph_runtimes import AllTrackerGraphRuntimes
+from .model_runtimes import AllTrackerModelRuntimes
 from .parameters import AllTrackerParameters
-from .stream_model import AllTrackerStreamTrackingModel
-from .tensor_name import AllTrackerTensorName
+from .stream_state import AllTrackerStreamTrackingState
 from .video_model import AllTrackerVideoTrackingModel
 
 if TYPE_CHECKING:
@@ -24,18 +22,19 @@ if TYPE_CHECKING:
 
 class AllTrackerBackendLoader(BackendLoader[AllTrackerParameters, AllTrackerCheckpointConfiguration]):
     """
-    Loads AllTracker checkpoints with the graphs of the ``alltracker`` package.
+    Loads AllTracker checkpoints with ``alltracker.graphs`` of the ``alltracker`` package.
 
-    They become an offline model and a streaming model. The graphs are exported with dynamic frame sizes, so one
+    They track whole videos and streams. The models are exported with dynamic frame sizes, so one
     export serves every ``model_size``.
     """
 
+    PARAMETERS: type[AllTrackerParameters] = AllTrackerParameters
     CONFIGURATION: type[AllTrackerCheckpointConfiguration] = AllTrackerCheckpointConfiguration
     EXAMPLE_FRAME_COUNT: ClassVar[int] = 2
     EXAMPLE_PADDED_HEIGHT: ClassVar[int] = 128
     EXAMPLE_PADDED_WIDTH: ClassVar[int] = 192
 
-    def read_checkpoint(self, checkpoint: Path) -> LoadedGraphs[AllTrackerCheckpointConfiguration]:
+    def read_checkpoint(self, checkpoint: Path) -> tuple[AllTrackerCheckpointConfiguration, dict[str, OnnxModelSource]]:
         """
         Load an AllTracker checkpoint as its frame encoder and window refiner.
 
@@ -47,8 +46,8 @@ class AllTrackerBackendLoader(BackendLoader[AllTrackerParameters, AllTrackerChec
 
         Returns
         -------
-        LoadedGraphs[AllTrackerCheckpointConfiguration]
-            Graphs and configuration of the checkpoint.
+        tuple[AllTrackerCheckpointConfiguration, dict[str, OnnxModelSource]]
+            Configuration and models of the checkpoint.
 
         Raises
         ------
@@ -67,44 +66,42 @@ class AllTrackerBackendLoader(BackendLoader[AllTrackerParameters, AllTrackerChec
             window_step=graphs.window_step,
             iteration_count=graphs.iteration_count,
         )
-        return LoadedGraphs(configuration=configuration, graphs=self._specifications(graphs))
+        return configuration, self._sources(graphs)
 
     def assemble(
         self,
         configuration: AllTrackerCheckpointConfiguration,
-        graphs: Mapping[str, GraphRuntime],
-    ) -> tuple[VideoTrackingModel, StreamTrackingModel | None]:
+        runtimes: Mapping[str, ModelRuntime],
+    ) -> tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]:
         """
-        Build the offline and streaming models on the graphs.
+        Build the offline model and the streams.
 
         Parameters
         ----------
         configuration : AllTrackerCheckpointConfiguration
             Configuration of the checkpoint.
-        graphs : Mapping[str, GraphRuntime]
-            The two graphs by role.
+        runtimes : Mapping[str, ModelRuntime]
+            Runtime of every model, by role.
 
         Returns
         -------
-        tuple[VideoTrackingModel, StreamTrackingModel | None]
-            The offline and the streaming model.
+        tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]
+            The offline model and what opens a stream.
 
         Raises
         ------
         ValueError
-            If ``parameters.iteration_count`` differs from the iteration count fixed in exported graphs.
+            If ``parameters.iteration_count`` differs from the iteration count fixed in exported models.
         """
         self._require_exported_iteration_count(self._parameters.iteration_count, configuration.iteration_count)
-        runtimes: AllTrackerGraphRuntimes = AllTrackerGraphRuntimes(
-            encoder=graphs[AllTrackerGraphRole.ENCODER], refiner=graphs[AllTrackerGraphRole.WINDOW_REFINER]
-        )
+        models: AllTrackerModelRuntimes = AllTrackerModelRuntimes(runtimes)
         model_size: ImageSize | None = self._parameters.model_size.size
         return (
-            AllTrackerVideoTrackingModel(runtimes, configuration, model_size, self._parameters.frame_batch_size),
-            AllTrackerStreamTrackingModel(runtimes, configuration, model_size),
+            AllTrackerVideoTrackingModel(models, configuration, model_size, self._execution.batch_size),
+            partial(AllTrackerStreamTrackingState, models, configuration, model_size),
         )
 
-    def _specifications(self, graphs: "AllTrackerGraphs") -> tuple[GraphSpecification, ...]:
+    def _sources(self, graphs: "AllTrackerGraphs") -> dict[str, OnnxModelSource]:
         frames: torch.Tensor = (
             torch.rand(self.EXAMPLE_FRAME_COUNT, 3, self.EXAMPLE_PADDED_HEIGHT, self.EXAMPLE_PADDED_WIDTH) * 255.0
         )
@@ -114,31 +111,29 @@ class AllTrackerBackendLoader(BackendLoader[AllTrackerParameters, AllTrackerChec
         window_feature_maps: torch.Tensor = feature_maps[torch.arange(window) % self.EXAMPLE_FRAME_COUNT]
         coarse_shape: tuple[int, ...] = (window, 2, *feature_maps.shape[2:])
         feature_axes: dict[int, str] = {2: "feature_height", 3: "feature_width"}
-        return (
-            GraphSpecification(
-                role=AllTrackerGraphRole.ENCODER,
+        return {
+            AllTrackerModelRuntimes.ENCODER: OnnxModelSource(
                 module=graphs.encoder,
-                example_inputs={AllTrackerTensorName.FRAMES: frames},
+                example_inputs={"frames": frames},
                 output_names=graphs.encoder.output_names,
-                dynamic_axes={AllTrackerTensorName.FRAMES: {0: "frame_count", 2: "padded_height", 3: "padded_width"}},
+                dynamic_axes={"frames": {0: "frame_count", 2: "padded_height", 3: "padded_width"}},
                 is_batched=True,
             ),
-            GraphSpecification(
-                role=AllTrackerGraphRole.WINDOW_REFINER,
+            AllTrackerModelRuntimes.WINDOW_REFINER: OnnxModelSource(
                 module=graphs.window_refiner,
                 example_inputs={
-                    AllTrackerTensorName.ANCHOR_FEATURE_MAP: feature_maps[0],
-                    AllTrackerTensorName.WINDOW_FEATURE_MAPS: window_feature_maps,
-                    AllTrackerTensorName.COARSE_FLOWS: torch.zeros(coarse_shape),
-                    AllTrackerTensorName.COARSE_LOGITS: torch.zeros(coarse_shape),
+                    "anchor_feature_map": feature_maps[0],
+                    "window_feature_maps": window_feature_maps,
+                    "coarse_flows": torch.zeros(coarse_shape),
+                    "coarse_logits": torch.zeros(coarse_shape),
                 },
                 output_names=graphs.window_refiner.output_names,
                 dynamic_axes={
-                    AllTrackerTensorName.ANCHOR_FEATURE_MAP: {1: "feature_height", 2: "feature_width"},
-                    AllTrackerTensorName.WINDOW_FEATURE_MAPS: feature_axes,
-                    AllTrackerTensorName.COARSE_FLOWS: feature_axes,
-                    AllTrackerTensorName.COARSE_LOGITS: feature_axes,
+                    "anchor_feature_map": {1: "feature_height", 2: "feature_width"},
+                    "window_feature_maps": feature_axes,
+                    "coarse_flows": feature_axes,
+                    "coarse_logits": feature_axes,
                 },
                 is_batched=False,
             ),
-        )
+        }

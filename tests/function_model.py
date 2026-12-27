@@ -1,20 +1,20 @@
-"""A graph runtime computing its outputs with a Python function, standing in for exported graphs in tests."""
+"""A model runtime computing its outputs with a Python function, standing in for the models of a checkpoint in tests."""
 
 from collections.abc import Callable, Mapping
 
 import torch
-from inference_engine import Array, GraphRuntime
+from inference_engine import Array, ModelRuntime
 
-type GraphFunction = Callable[[Mapping[str, torch.Tensor]], dict[str, torch.Tensor]]
+type ModelFunction = Callable[[Mapping[str, torch.Tensor]], dict[str, torch.Tensor]]
 
 
-class FunctionGraph(GraphRuntime):
+class FunctionModel(ModelRuntime):
     """Runs ``function`` on the inputs and records every call."""
 
-    def __init__(self, inputs: tuple[str, ...], outputs: tuple[str, ...], function: GraphFunction) -> None:
+    def __init__(self, inputs: tuple[str, ...], outputs: tuple[str, ...], function: ModelFunction) -> None:
         self._inputs: tuple[str, ...] = inputs
         self._outputs: tuple[str, ...] = outputs
-        self._function: GraphFunction = function
+        self._function: ModelFunction = function
         self.calls: list[dict[str, torch.Tensor]] = []
 
     @property

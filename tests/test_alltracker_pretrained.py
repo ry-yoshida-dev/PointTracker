@@ -11,15 +11,17 @@ import numpy as np
 import pytest
 import torch
 from alltracker.nets.alltracker import Net
-from model_downloader import ModelDownloader
+from model_downloader import ModelDownloader, WeightsSettings
 from PIL import Image
 
 from point_tracker import (
     CoordinatesPointQuery,
     PointFrame,
+    PointTracker,
     PointTrackerSettings,
     PointTracks,
     TrackerBackend,
+    TrackerLoader,
     TrackingSession,
     TrackingStream,
     VideoFrames,
@@ -43,7 +45,7 @@ SCORE_TOLERANCE: float = 1e-3
 
 
 def checkpoint_path() -> Path:
-    return CheckpointFile.resolve("aharley/alltracker/alltracker.pth", ModelDownloader()).path
+    return CheckpointFile.resolve(WeightsSettings(name="aharley/alltracker/alltracker.pth"), ModelDownloader()).path
 
 
 def upstream_tracks(
@@ -85,11 +87,13 @@ def limited_threads() -> None:
     torch.set_num_threads(4)
 
 
-def build_tracker() -> "PointTrackerSettings":
-    return PointTrackerSettings(
-        backend=TrackerBackend.ALLTRACKER,
-        weights_path=str(checkpoint_path()),
-        parameters={"model_size": {"width": FRAME_SIZE[0], "height": FRAME_SIZE[1]}},
+def load_tracker() -> PointTracker:
+    return TrackerLoader.load(
+        PointTrackerSettings(
+            backend=TrackerBackend.ALLTRACKER,
+            weights=WeightsSettings(name=str(checkpoint_path())),
+            parameters={"model_size": {"width": FRAME_SIZE[0], "height": FRAME_SIZE[1]}},
+        )
     )
 
 
@@ -98,7 +102,7 @@ def test_offline_matches_the_authors_demo(video_path: Path) -> None:
     expected_first, first_scores = upstream_tracks(video, 0, POINTS)
     expected_late, late_scores = upstream_tracks(video, LATE_FRAME, LATE_POINTS)
 
-    session: TrackingSession = build_tracker().build().start_session(video)
+    session: TrackingSession = load_tracker().start_session(video)
     session.add_points(0, CoordinatesPointQuery.from_coordinates(POINTS))
     session.add_points(LATE_FRAME, CoordinatesPointQuery.from_coordinates(LATE_POINTS))
     tracks: PointTracks = session.track()
@@ -115,7 +119,7 @@ def test_stream_matches_the_authors_demo(video_path: Path) -> None:
     video: VideoFrames = sample_video(video_path, FRAME_SIZE, FRAME_COUNT)
     expected, _ = upstream_tracks(video, 0, POINTS)
 
-    stream: TrackingStream = build_tracker().build().start_stream()
+    stream: TrackingStream = load_tracker().start_stream()
     settled: list[PointFrame] = list(
         stream.push(Image.fromarray(video.pixels[0]), CoordinatesPointQuery.from_coordinates(POINTS))
     )

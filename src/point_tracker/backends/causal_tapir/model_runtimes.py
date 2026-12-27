@@ -1,29 +1,27 @@
-from dataclasses import dataclass
+from typing import ClassVar
 
 import torch
-from inference_engine import GraphRuntime
 
+from ..model_runtimes import ModelRuntimes
 from ..tapir_logits import TapirLogits
 from .checkpoint_configuration import CausalTapirCheckpointConfiguration
 from .history import CausalTapirPointHistory
-from .tensor_name import CausalTapirTensorName
 
 
-@dataclass(frozen=True, eq=False)
-class CausalTapirGraphRuntimes:
+class CausalTapirModelRuntimes(ModelRuntimes):
     """
-    The two causal TAPIR graphs, run by any runtime, with the calls the tracking logic makes of them.
+    The two models of a causal TAPIR checkpoint with the calls the tracking logic makes of them.
 
     Attributes
     ----------
-    query_encoder : GraphRuntime
-        Frames and queries to the query features of every level.
-    step : GraphRuntime
-        One frame of tracking with explicit causal history.
+    QUERY_ENCODER : str
+        Role of the model from frames and queries to the query features of every level.
+    STEP : str
+        Role of the model tracking on one frame with explicit causal history.
     """
 
-    query_encoder: GraphRuntime
-    step: GraphRuntime
+    QUERY_ENCODER: ClassVar[str] = "query_encoder"
+    STEP: ClassVar[str] = "step"
 
     def start(
         self, configuration: CausalTapirCheckpointConfiguration, frame: torch.Tensor, points: torch.Tensor
@@ -46,13 +44,13 @@ class CausalTapirGraphRuntimes:
             Query features of the points with zero histories.
         """
         query_points: torch.Tensor = torch.cat([points.new_zeros(points.shape[0], 1), points], dim=1)
-        outputs: dict[str, torch.Tensor] = self.query_encoder.run_tensors(
-            {CausalTapirTensorName.FRAMES: frame[None], CausalTapirTensorName.QUERY_POINTS: query_points}
+        outputs: dict[str, torch.Tensor] = self.runtimes[self.QUERY_ENCODER].run_tensors(
+            {"frames": frame[None], "query_points": query_points}
         )
         return CausalTapirPointHistory.started(
             configuration,
-            outputs[CausalTapirTensorName.LOW_RESOLUTION_QUERY_FEATURES].float().cpu(),
-            outputs[CausalTapirTensorName.HIGH_RESOLUTION_QUERY_FEATURES].float().cpu(),
+            outputs["low_resolution_query_features"].float().cpu(),
+            outputs["high_resolution_query_features"].float().cpu(),
         )
 
     def track(
@@ -73,24 +71,24 @@ class CausalTapirGraphRuntimes:
         tuple[TapirLogits, CausalTapirPointHistory]
             Tracks of the points on the frame, with one frame each, and their next history.
         """
-        outputs: dict[str, torch.Tensor] = self.step.run_tensors(
+        outputs: dict[str, torch.Tensor] = self.runtimes[self.STEP].run_tensors(
             {
-                CausalTapirTensorName.FRAME: frame,
-                CausalTapirTensorName.LOW_RESOLUTION_QUERY_FEATURES: history.low_resolution_query_features,
-                CausalTapirTensorName.HIGH_RESOLUTION_QUERY_FEATURES: history.high_resolution_query_features,
-                CausalTapirTensorName.INPUT_HISTORY: history.input_history,
-                CausalTapirTensorName.HIDDEN_HISTORY: history.hidden_history,
+                "frame": frame,
+                "low_resolution_query_features": history.low_resolution_query_features,
+                "high_resolution_query_features": history.high_resolution_query_features,
+                "input_history": history.input_history,
+                "hidden_history": history.hidden_history,
             }
         )
         logits: TapirLogits = TapirLogits(
-            tracks=outputs[CausalTapirTensorName.TRACKS].float().cpu()[:, None],
-            occlusion_logits=outputs[CausalTapirTensorName.OCCLUSION_LOGITS].float().cpu()[:, None],
-            expected_distance_logits=outputs[CausalTapirTensorName.EXPECTED_DISTANCE_LOGITS].float().cpu()[:, None],
+            tracks=outputs["tracks"].float().cpu()[:, None],
+            occlusion_logits=outputs["occlusion_logits"].float().cpu()[:, None],
+            expected_distance_logits=outputs["expected_distance_logits"].float().cpu()[:, None],
         )
         next_history: CausalTapirPointHistory = CausalTapirPointHistory(
             history.low_resolution_query_features,
             history.high_resolution_query_features,
-            outputs[CausalTapirTensorName.NEXT_INPUT_HISTORY].float().cpu(),
-            outputs[CausalTapirTensorName.NEXT_HIDDEN_HISTORY].float().cpu(),
+            outputs["next_input_history"].float().cpu(),
+            outputs["next_hidden_history"].float().cpu(),
         )
         return logits, next_history

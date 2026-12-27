@@ -6,7 +6,7 @@ from color import ID2IntColor, RgbIntType
 from image_drawing import Canvas, ChannelOrder, LineStyle, OpenCVDrawer, PointStyle
 
 from ..frames import FrameInput, VideoFrames
-from ..result import PointTracks
+from ..results import PointTracks
 
 
 @dataclass(frozen=True, kw_only=True)

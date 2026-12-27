@@ -1,31 +1,54 @@
-from collections.abc import Mapping
-from dataclasses import dataclass
+from typing import ClassVar
 
 import torch
 from image_size import ImageSize
-from inference_engine import GraphRuntime
 
-from ...graphs import BatchedGraph
+from ..model_runtimes import ModelRuntimes
 from ..tapir_logits import TapirLogits
-from .graph_role import TapirGraphRole
-from .tensor_name import TapirTensorName
 
 
-@dataclass(frozen=True, eq=False)
-class TapirGraphRuntimes:
+class TapirModelRuntimes(ModelRuntimes):
     """
-    The TAPIR graphs, run by any runtime, with the calls the tracking logic makes of them.
+    The models of a TAPIR checkpoint with the calls the tracking logic makes of them.
 
     The encoder, query sampler and track refiner take feature grids of a fixed size, so they come once per feature
     level resolution, under names suffixed with it.
 
     Attributes
     ----------
-    graphs : Mapping[str, GraphRuntime]
-        Every graph by its recorded name (``TapirGraphRole``).
+    ENCODER : str
+        Role of the model from frames to features, once per resolution.
+    QUERY_SAMPLER : str
+        Role of the model sampling the features of the queries on their frames, once per resolution.
+    INITIAL_ESTIMATOR : str
+        Role of the model giving initial tracks from the cost volume of the initial level.
+    TRACK_REFINER : str
+        Role of the model refining tracks on one level, once per resolution.
     """
 
-    graphs: Mapping[str, GraphRuntime]
+    ENCODER: ClassVar[str] = "encoder"
+    QUERY_SAMPLER: ClassVar[str] = "query_sampler"
+    INITIAL_ESTIMATOR: ClassVar[str] = "initial_estimator"
+    TRACK_REFINER: ClassVar[str] = "track_refiner"
+
+    @staticmethod
+    def at(role: str, size: ImageSize) -> str:
+        """
+        Name the model of a role that takes feature grids of one resolution.
+
+        Parameters
+        ----------
+        role : str
+            Role with one model per resolution.
+        size : ImageSize
+            Resolution of the feature level.
+
+        Returns
+        -------
+        str
+            Role with the resolution, e.g. ``encoder_256x256``.
+        """
+        return f"{role}_{size.height}x{size.width}"
 
     def encode(self, size: ImageSize, frames: torch.Tensor, batch_size: int) -> tuple[torch.Tensor, torch.Tensor]:
         """
@@ -45,10 +68,10 @@ class TapirGraphRuntimes:
         tuple[torch.Tensor, torch.Tensor]
             Low resolution features (F, h / 8, w / 8, 256) and high resolution features (F, h / 4, w / 4, 128).
         """
-        outputs: dict[str, torch.Tensor] = BatchedGraph(
-            self.graphs[TapirGraphRole.ENCODER.at(size)], TapirTensorName.FRAMES, batch_size
-        ).run(frames)
-        return outputs[TapirTensorName.LOW_RESOLUTION_FEATURES], outputs[TapirTensorName.HIGH_RESOLUTION_FEATURES]
+        outputs: dict[str, torch.Tensor] = self.run_in_batches(
+            self.at(self.ENCODER, size), "frames", frames, batch_size
+        )
+        return outputs["low_resolution_features"], outputs["high_resolution_features"]
 
     def sample(
         self, size: ImageSize, features: tuple[torch.Tensor, torch.Tensor], query_points: torch.Tensor
@@ -70,15 +93,15 @@ class TapirGraphRuntimes:
         tuple[torch.Tensor, torch.Tensor]
             Low (N, 256) and high (N, 128) resolution query features.
         """
-        outputs: dict[str, torch.Tensor] = self.graphs[TapirGraphRole.QUERY_SAMPLER.at(size)].run_tensors(
+        outputs: dict[str, torch.Tensor] = self.runtimes[self.at(self.QUERY_SAMPLER, size)].run_tensors(
             {
-                TapirTensorName.LOW_RESOLUTION_FEATURES: features[0],
-                TapirTensorName.HIGH_RESOLUTION_FEATURES: features[1],
-                TapirTensorName.QUERY_POINTS: query_points,
+                "low_resolution_features": features[0],
+                "high_resolution_features": features[1],
+                "query_points": query_points,
             }
         )
-        low_resolution: torch.Tensor = outputs[TapirTensorName.LOW_RESOLUTION_QUERY_FEATURES]
-        high_resolution: torch.Tensor = outputs[TapirTensorName.HIGH_RESOLUTION_QUERY_FEATURES]
+        low_resolution: torch.Tensor = outputs["low_resolution_query_features"]
+        high_resolution: torch.Tensor = outputs["high_resolution_query_features"]
         return low_resolution, high_resolution
 
     def estimate(
@@ -104,17 +127,17 @@ class TapirGraphRuntimes:
         TapirLogits
             Initial tracks, pinned to the queries on their frames.
         """
-        outputs: dict[str, torch.Tensor] = self.graphs[TapirGraphRole.INITIAL_ESTIMATOR].run_tensors(
+        outputs: dict[str, torch.Tensor] = self.runtimes[self.INITIAL_ESTIMATOR].run_tensors(
             {
-                TapirTensorName.LOW_RESOLUTION_FEATURES: low_resolution_features,
-                TapirTensorName.LOW_RESOLUTION_QUERY_FEATURES: low_resolution_query_features,
-                TapirTensorName.QUERY_POINTS: query_points,
+                "low_resolution_features": low_resolution_features,
+                "low_resolution_query_features": low_resolution_query_features,
+                "query_points": query_points,
             }
         )
         return TapirLogits(
-            outputs[TapirTensorName.TRACKS],
-            outputs[TapirTensorName.OCCLUSION_LOGITS],
-            outputs[TapirTensorName.EXPECTED_DISTANCE_LOGITS],
+            outputs["tracks"],
+            outputs["occlusion_logits"],
+            outputs["expected_distance_logits"],
         )
 
     def refine(
@@ -146,19 +169,19 @@ class TapirGraphRuntimes:
         TapirLogits
             Refined tracks and logits.
         """
-        outputs: dict[str, torch.Tensor] = self.graphs[TapirGraphRole.TRACK_REFINER.at(size)].run_tensors(
+        outputs: dict[str, torch.Tensor] = self.runtimes[self.at(self.TRACK_REFINER, size)].run_tensors(
             {
-                TapirTensorName.LOW_RESOLUTION_FEATURES: features[0],
-                TapirTensorName.HIGH_RESOLUTION_FEATURES: features[1],
-                TapirTensorName.LOW_RESOLUTION_QUERY_FEATURES: query_features[0],
-                TapirTensorName.HIGH_RESOLUTION_QUERY_FEATURES: query_features[1],
-                TapirTensorName.TRACKS: tracks,
-                TapirTensorName.OCCLUSION_LOGITS: initial.occlusion_logits,
-                TapirTensorName.EXPECTED_DISTANCE_LOGITS: initial.expected_distance_logits,
+                "low_resolution_features": features[0],
+                "high_resolution_features": features[1],
+                "low_resolution_query_features": query_features[0],
+                "high_resolution_query_features": query_features[1],
+                "tracks": tracks,
+                "occlusion_logits": initial.occlusion_logits,
+                "expected_distance_logits": initial.expected_distance_logits,
             }
         )
         return TapirLogits(
-            outputs[TapirTensorName.REFINED_TRACKS],
-            outputs[TapirTensorName.REFINED_OCCLUSION_LOGITS],
-            outputs[TapirTensorName.REFINED_EXPECTED_DISTANCE_LOGITS],
+            outputs["refined_tracks"],
+            outputs["refined_occlusion_logits"],
+            outputs["refined_expected_distance_logits"],
         )

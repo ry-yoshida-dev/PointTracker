@@ -1,39 +1,40 @@
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 import torch
 from image_size import ImageSize
-from inference_engine import GraphRuntime
+from inference_engine import ModelRuntime, OnnxModelSource
 
-from ...graphs import GraphSpecification, LoadedGraphs
 from ..loader import BackendLoader
-from ..stream_model import StreamTrackingModel
 from ..stream_replay import StreamReplayVideoTrackingModel
+from ..stream_state import StreamTrackingState
+from ..tapir_parameters import TapirParameters
 from ..video_model import VideoTrackingModel
 from .checkpoint_configuration import CausalTapirCheckpointConfiguration
-from .graph_role import CausalTapirGraphRole
-from .graph_runtimes import CausalTapirGraphRuntimes
-from .parameters import CausalTapirParameters
-from .stream_model import CausalTapirStreamTrackingModel
-from .tensor_name import CausalTapirTensorName
+from .model_runtimes import CausalTapirModelRuntimes
+from .stream_state import CausalTapirStreamTrackingState
 
 if TYPE_CHECKING:
     from tapnet.graphs.tapir import CausalTapirGraphs
 
 
-class CausalTapirBackendLoader(BackendLoader[CausalTapirParameters, CausalTapirCheckpointConfiguration]):
+class CausalTapirBackendLoader(BackendLoader[TapirParameters, CausalTapirCheckpointConfiguration]):
     """
-    Loads the causal BootsTAPIR checkpoint with the graphs of the ``tapnet`` package.
+    Loads the causal BootsTAPIR checkpoint with ``tapnet.graphs`` of the ``tapnet`` package.
 
-    It becomes a streaming model that also tracks whole videos by replaying them.
+    It streams, and tracks whole videos by replaying them.
     """
 
+    PARAMETERS: type[TapirParameters] = TapirParameters
     CONFIGURATION: type[CausalTapirCheckpointConfiguration] = CausalTapirCheckpointConfiguration
     EXAMPLE_FRAME_COUNT: ClassVar[int] = 2
     EXAMPLE_POINT_COUNT: ClassVar[int] = 2
 
-    def read_checkpoint(self, checkpoint: Path) -> LoadedGraphs[CausalTapirCheckpointConfiguration]:
+    def read_checkpoint(
+        self, checkpoint: Path
+    ) -> tuple[CausalTapirCheckpointConfiguration, dict[str, OnnxModelSource]]:
         """
         Load the causal checkpoint as its query encoder and step.
 
@@ -44,8 +45,8 @@ class CausalTapirBackendLoader(BackendLoader[CausalTapirParameters, CausalTapirC
 
         Returns
         -------
-        LoadedGraphs[CausalTapirCheckpointConfiguration]
-            Graphs and configuration of the checkpoint.
+        tuple[CausalTapirCheckpointConfiguration, dict[str, OnnxModelSource]]
+            Configuration and models of the checkpoint.
 
         Raises
         ------
@@ -70,70 +71,69 @@ class CausalTapirBackendLoader(BackendLoader[CausalTapirParameters, CausalTapirC
             block_count=int(history_shape[2]),
             hidden_dimension=int(history_shape[4]),
         )
-        return LoadedGraphs(configuration=configuration, graphs=self._specifications(graphs, size))
+        return configuration, self._sources(graphs, size)
 
     def assemble(
         self,
         configuration: CausalTapirCheckpointConfiguration,
-        graphs: Mapping[str, GraphRuntime],
-    ) -> tuple[VideoTrackingModel, StreamTrackingModel | None]:
+        runtimes: Mapping[str, ModelRuntime],
+    ) -> tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]:
         """
-        Build the streaming model and its replay on the graphs.
+        Build the streams and their replay over videos.
 
         Parameters
         ----------
         configuration : CausalTapirCheckpointConfiguration
             Configuration of the checkpoint.
-        graphs : Mapping[str, GraphRuntime]
-            The two graphs by role.
+        runtimes : Mapping[str, ModelRuntime]
+            Runtime of every model, by role.
 
         Returns
         -------
-        tuple[VideoTrackingModel, StreamTrackingModel | None]
-            The replay of the streaming model and the streaming model.
+        tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]
+            The replay of streams and what opens one.
 
         Raises
         ------
         ValueError
-            If ``parameters`` ask for another model size or iteration count than the exported graphs have.
+            If ``parameters`` ask for another model size or iteration count than the exported models have.
         """
         self._require_exported_model_size(self._parameters.model_size.size, configuration.model_size)
         self._require_exported_iteration_count(self._parameters.iteration_count, configuration.iteration_count)
-        stream_model: CausalTapirStreamTrackingModel = CausalTapirStreamTrackingModel(
-            CausalTapirGraphRuntimes(
-                query_encoder=graphs[CausalTapirGraphRole.QUERY_ENCODER],
-                step=graphs[CausalTapirGraphRole.STEP],
-            ),
+        open_stream: Callable[[], StreamTrackingState] = partial(
+            CausalTapirStreamTrackingState,
+            CausalTapirModelRuntimes(runtimes),
             configuration,
             self._parameters.point_batch_size,
         )
-        return StreamReplayVideoTrackingModel(stream_model), stream_model
+        return (
+            StreamReplayVideoTrackingModel(open_stream, CausalTapirStreamTrackingState.VISIBILITY_THRESHOLD),
+            open_stream,
+        )
 
-    def _specifications(self, graphs: "CausalTapirGraphs", size: ImageSize) -> tuple[GraphSpecification, ...]:
+    def _sources(self, graphs: "CausalTapirGraphs", size: ImageSize) -> dict[str, OnnxModelSource]:
         frames: torch.Tensor = torch.rand(self.EXAMPLE_FRAME_COUNT, 3, size.height, size.width) * 2.0 - 1.0
         query_points: torch.Tensor = torch.tensor([[0.0, 10.0, 20.0], [1.0, 100.0, 60.0]])
         with torch.no_grad():
             low_resolution_query_features, high_resolution_query_features = graphs.query_encoder(frames, query_points)
-        return (
-            GraphSpecification(
-                role=CausalTapirGraphRole.QUERY_ENCODER,
+        return {
+            CausalTapirModelRuntimes.QUERY_ENCODER: OnnxModelSource(
                 module=graphs.query_encoder,
-                example_inputs={CausalTapirTensorName.FRAMES: frames, CausalTapirTensorName.QUERY_POINTS: query_points},
+                example_inputs={"frames": frames, "query_points": query_points},
                 output_names=graphs.query_encoder.output_names,
                 dynamic_axes=graphs.query_encoder.dynamic_axes,
                 is_batched=False,
             ),
-            GraphSpecification(
-                role=CausalTapirGraphRole.STEP,
+            CausalTapirModelRuntimes.STEP: OnnxModelSource(
                 module=graphs.step,
                 example_inputs={
-                    CausalTapirTensorName.FRAME: frames[0],
-                    CausalTapirTensorName.LOW_RESOLUTION_QUERY_FEATURES: low_resolution_query_features,
-                    CausalTapirTensorName.HIGH_RESOLUTION_QUERY_FEATURES: high_resolution_query_features,
+                    "frame": frames[0],
+                    "low_resolution_query_features": low_resolution_query_features,
+                    "high_resolution_query_features": high_resolution_query_features,
                     **graphs.initial_state(self.EXAMPLE_POINT_COUNT).as_inputs(),
                 },
                 output_names=graphs.step.output_names,
                 dynamic_axes=graphs.step.dynamic_axes,
                 is_batched=False,
             ),
-        )
+        }

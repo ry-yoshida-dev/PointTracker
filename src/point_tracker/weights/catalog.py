@@ -11,6 +11,6 @@ TRACKER_WEIGHTS: ModelCatalog = ModelCatalog(weights=(*COTRACKER3_WEIGHTS, *TAPN
 Every checkpoint the presets of this package name, with its pinned file, digest, licensing and origin.
 
 The checkpoints are declared per repository under ``weights/tables``, each module citing its sources. Settings name them
-by their Hub path, such as ``"facebook/cotracker3/scaled_offline.pth"``; the catalog lists them by the names of
-``TrackerCheckpoint``.
+as the catalog does, such as ``"cotracker3-scaled-offline"``; their Hub path, such as
+``"facebook/cotracker3/scaled_offline.pth"``, finds the same declaration.
 """

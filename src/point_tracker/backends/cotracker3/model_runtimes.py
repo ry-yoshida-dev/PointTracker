@@ -1,30 +1,27 @@
-from dataclasses import dataclass
+from typing import ClassVar
 
 import torch
-from inference_engine import GraphRuntime
 
-from ...graphs import BatchedGraph
-from .tensor_name import CoTracker3TensorName
+from ..model_runtimes import ModelRuntimes
 
 
-@dataclass(frozen=True, eq=False)
-class CoTracker3GraphRuntimes:
+class CoTracker3ModelRuntimes(ModelRuntimes):
     """
-    The three CoTracker3 graphs, run by any runtime, with the calls the tracking logic makes of them.
+    The three models of a CoTracker3 checkpoint with the calls the tracking logic makes of them.
 
     Attributes
     ----------
-    encoder : GraphRuntime
-        ``FrameEncoder``: frames at the model resolution to normalized feature maps.
-    sampler : GraphRuntime
-        ``TrackFeatureSampler``: support features of the queries on their frames.
-    refiner : GraphRuntime
-        ``WindowRefiner``: iterative refinement of tracks over a window of frames.
+    ENCODER : str
+        Role of the model from frames to feature maps.
+    TRACK_FEATURE_SAMPLER : str
+        Role of the model sampling the support features of the queries on their frames.
+    WINDOW_REFINER : str
+        Role of the model refining tracks over a window of frames.
     """
 
-    encoder: GraphRuntime
-    sampler: GraphRuntime
-    refiner: GraphRuntime
+    ENCODER: ClassVar[str] = "encoder"
+    TRACK_FEATURE_SAMPLER: ClassVar[str] = "track_feature_sampler"
+    WINDOW_REFINER: ClassVar[str] = "window_refiner"
 
     def encode(self, frames: torch.Tensor, batch_size: int) -> torch.Tensor:
         """
@@ -42,9 +39,7 @@ class CoTracker3GraphRuntimes:
         torch.Tensor
             Feature maps, shape (F, C, h / 4, w / 4).
         """
-        return BatchedGraph(self.encoder, CoTracker3TensorName.FRAMES, batch_size).run(frames)[
-            CoTracker3TensorName.FEATURE_MAPS
-        ]
+        return self.run_in_batches(self.ENCODER, "frames", frames, batch_size)["feature_maps"]
 
     def sample(
         self, feature_maps: torch.Tensor, query_frames: torch.Tensor, query_coordinates: torch.Tensor
@@ -66,13 +61,13 @@ class CoTracker3GraphRuntimes:
         torch.Tensor
             Support features, shape (L, N, P, C).
         """
-        return self.sampler.run_tensors(
+        return self.runtimes[self.TRACK_FEATURE_SAMPLER].run_tensors(
             {
-                CoTracker3TensorName.FEATURE_MAPS: feature_maps,
-                CoTracker3TensorName.QUERY_FRAMES: query_frames,
-                CoTracker3TensorName.QUERY_COORDINATES: query_coordinates,
+                "feature_maps": feature_maps,
+                "query_frames": query_frames,
+                "query_coordinates": query_coordinates,
             }
-        )[CoTracker3TensorName.TRACK_SUPPORT]
+        )["track_support"]
 
     def refine(
         self,
@@ -104,17 +99,17 @@ class CoTracker3GraphRuntimes:
             Refined coordinates (S, N, 2), visibility logits (S, N) and confidence logits (S, N), on the CPU in
             float32.
         """
-        outputs: dict[str, torch.Tensor] = self.refiner.run_tensors(
+        outputs: dict[str, torch.Tensor] = self.runtimes[self.WINDOW_REFINER].run_tensors(
             {
-                CoTracker3TensorName.FEATURE_MAPS: feature_maps,
-                CoTracker3TensorName.TRACK_SUPPORT: track_support,
-                CoTracker3TensorName.COORDINATES: coordinates,
-                CoTracker3TensorName.VISIBILITY_LOGITS: visibility_logits,
-                CoTracker3TensorName.CONFIDENCE_LOGITS: confidence_logits,
+                "feature_maps": feature_maps,
+                "track_support": track_support,
+                "coordinates": coordinates,
+                "visibility_logits": visibility_logits,
+                "confidence_logits": confidence_logits,
             }
         )
         return (
-            outputs[CoTracker3TensorName.REFINED_COORDINATES].float().cpu(),
-            outputs[CoTracker3TensorName.REFINED_VISIBILITY_LOGITS].float().cpu(),
-            outputs[CoTracker3TensorName.REFINED_CONFIDENCE_LOGITS].float().cpu(),
+            outputs["refined_coordinates"].float().cpu(),
+            outputs["refined_visibility_logits"].float().cpu(),
+            outputs["refined_confidence_logits"].float().cpu(),
         )

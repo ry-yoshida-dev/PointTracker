@@ -1,30 +1,24 @@
 from abc import ABC, abstractmethod
 
-from ..direction import TrackingDirection
 from ..frames import VideoFrames
 from ..queries import QueryPoints
-from ..result import TrackEstimate
+from .estimate import TrackEstimate
 
 
 class VideoTrackingModel(ABC):
     """
     Tracks points through a whole video at once: the contract every backend fulfils for offline sessions.
+
+    Attributes
+    ----------
+    default_visibility_threshold : float
+        Visibility score in ``[0, 1]`` from which a point counts as visible, as the model's authors use it.
     """
 
-    @property
-    @abstractmethod
-    def default_visibility_threshold(self) -> float:
-        """
-        Visibility score from which a point counts as visible, as the model's authors use it.
-
-        Returns
-        -------
-        float
-            Threshold in ``[0, 1]``.
-        """
+    default_visibility_threshold: float
 
     @abstractmethod
-    def track(self, frames: VideoFrames, queries: QueryPoints, direction: TrackingDirection) -> TrackEstimate:
+    def track(self, frames: VideoFrames, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
         """
         Track points through every frame of a video.
 
@@ -34,8 +28,8 @@ class VideoTrackingModel(ABC):
             Frames of the video.
         queries : QueryPoints
             Points with their query frames, all within the video and on the frames.
-        direction : TrackingDirection
-            Frames each point must be tracked on; a model may estimate more frames than requested.
+        is_bidirectional : bool
+            Whether the frames before each query frame must be tracked too; a model may estimate them anyway.
 
         Returns
         -------

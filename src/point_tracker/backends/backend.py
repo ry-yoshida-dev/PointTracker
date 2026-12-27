@@ -1,11 +1,20 @@
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
-from .alltracker import AllTrackerParameters
-from .causal_tapir import CausalTapirParameters
-from .cotracker3 import CoTracker3Parameters
-from .parameters import TrackerParameters
-from .tapir import TapirParameters
-from .tapnext import TapNextParameters
+if TYPE_CHECKING:
+    from .alltracker.loader import AllTrackerBackendLoader
+    from .causal_tapir.loader import CausalTapirBackendLoader
+    from .cotracker3.loader import CoTracker3BackendLoader
+    from .tapir.loader import TapirBackendLoader
+    from .tapnext.loader import TapNextBackendLoader
+
+    type AnyBackendLoader = (
+        CoTracker3BackendLoader
+        | TapirBackendLoader
+        | CausalTapirBackendLoader
+        | TapNextBackendLoader
+        | AllTrackerBackendLoader
+    )
 
 
 class TrackerBackend(StrEnum):
@@ -40,23 +49,33 @@ class TrackerBackend(StrEnum):
     ALLTRACKER = "alltracker"
 
     @property
-    def parameters_type(self) -> type[TrackerParameters]:
+    def loader(self) -> "type[AnyBackendLoader]":
         """
-        Parameter dataclass of the backend, which the ``parameters`` section of the settings builds.
+        What loads the checkpoints and exports of the backend, importing the code of this backend only.
 
         Returns
         -------
-        type[TrackerParameters]
-            The dataclass.
+        type[AnyBackendLoader]
+            The ``BackendLoader`` in the folder of the backend.
         """
         match self:
             case TrackerBackend.COTRACKER3:
-                return CoTracker3Parameters
+                from .cotracker3.loader import CoTracker3BackendLoader
+
+                return CoTracker3BackendLoader
             case TrackerBackend.TAPIR:
-                return TapirParameters
+                from .tapir.loader import TapirBackendLoader
+
+                return TapirBackendLoader
             case TrackerBackend.CAUSAL_TAPIR:
-                return CausalTapirParameters
+                from .causal_tapir.loader import CausalTapirBackendLoader
+
+                return CausalTapirBackendLoader
             case TrackerBackend.TAPNEXT:
-                return TapNextParameters
+                from .tapnext.loader import TapNextBackendLoader
+
+                return TapNextBackendLoader
             case TrackerBackend.ALLTRACKER:
-                return AllTrackerParameters
+                from .alltracker.loader import AllTrackerBackendLoader
+
+                return AllTrackerBackendLoader

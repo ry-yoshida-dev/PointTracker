@@ -8,6 +8,7 @@ from point_tracker import (
     PointFrame,
     PointTracker,
     PointTracks,
+    QueryPoints,
     TrackEstimate,
     TrackRenderer,
     VideoFrames,
@@ -96,11 +97,19 @@ def test_with_backward_fills_frames_before_each_query_frame() -> None:
     # The reversed run holds point 1 only; its row r is frame 2 - r.
     backward: TrackEstimate = estimate_of(0, [[20.0], [21.0], [22.0]])
 
-    joined: TrackEstimate = forward.with_backward(backward, columns=np.array([1]), query_frame_indices=np.array([2]))
+    queries: QueryPoints = QueryPoints(frame_indices=np.array([0, 2]), coordinates=np.zeros((2, 2)))
+    reversed_queries: list[QueryPoints] = []
+
+    def track_reversed(late: QueryPoints) -> TrackEstimate:
+        reversed_queries.append(late)
+        return backward
+
+    joined: TrackEstimate = forward.with_backward(queries, track_reversed)
 
     np.testing.assert_array_equal(joined.coordinates[..., 0], [[0.0, 22.0], [1.0, 21.0], [2.0, 2.0]])
-    with pytest.raises(ValueError, match="backward"):
-        forward.with_backward(backward, columns=np.array([0, 1]), query_frame_indices=np.array([2, 2]))
+    assert [late.frame_indices.tolist() for late in reversed_queries] == [[0]]
+    first: QueryPoints = QueryPoints(frame_indices=np.array([0, 0]), coordinates=np.zeros((2, 2)))
+    assert forward.with_backward(first, track_reversed) is forward and len(reversed_queries) == 1
 
 
 def test_select_rejects_repeated_points(tracker: PointTracker, frames: VideoFrames) -> None:
