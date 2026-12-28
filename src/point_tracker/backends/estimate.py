@@ -16,7 +16,7 @@ class TrackEstimate:
     Attributes
     ----------
     first_frame_index : int
-        Index of the first frame in the video or stream.
+        Index of the first frame in the video.
     coordinates : Float64Array
         ``(x, y)`` pixel coordinates of each point on each frame, shape (F, N, 2); NaN where a point is not tracked.
     visibility_scores : Float64Array

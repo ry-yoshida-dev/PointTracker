@@ -11,17 +11,19 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-21T03:42:21.06406Z"
+exclude-newer = "2026-12-21T06:29:22.001109Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
 array-utility = false
+video-handler = false
 image-drawing = false
 tapnet = false
 color = false
 image-container = false
 file-downloader = false
 geometry = false
+parameter-validator = false
 hugging-face-account = false
 alltracker = false
 image-tools = false
@@ -35,6 +37,7 @@ units = false
 cotracker = false
 cartesian-axis-3d = false
 license-kit = false
+torch-modules = false
 
 [[package]]
 name = "aiohappyeyeballs"
@@ -2050,6 +2053,18 @@ wheels = [
 ]
 
 [[package]]
+name = "parameter-validator"
+version = "0.1.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "numpy" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/ParameterValidator/releases/download/v0.1.0/parameter_validator-0.1.0.tar.gz", hash = "sha256:841d028812c52c35234b786ed6593aa0bc197d8b73e34196a4b568b0870aadaf" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/ParameterValidator/releases/download/v0.1.0/parameter_validator-0.1.0-py3-none-any.whl", hash = "sha256:c000ad872450c5023e2798da437686bb8243fe5c1041642b1bbd75aa66986846" },
+]
+
+[[package]]
 name = "pathspec"
 version = "1.1.1"
 source = { registry = "https://pypi.org/simple" }
@@ -2244,6 +2259,7 @@ dev = [
     { name = "pyyaml" },
     { name = "ruff" },
     { name = "types-pyyaml" },
+    { name = "video-handler" },
 ]
 onnx = [
     { name = "inference-engine", extra = ["onnx"] },
@@ -2284,6 +2300,7 @@ requires-dist = [
     { name = "tapnet", marker = "extra == 'tapnet'", specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "torch", specifier = ">=2.5" },
     { name = "types-pyyaml", marker = "extra == 'dev'", specifier = ">=6.0" },
+    { name = "video-handler", marker = "extra == 'dev'", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
 ]
 provides-extras = ["cotracker", "tapnet", "alltracker", "onnx", "triton", "dev"]
 
@@ -2855,6 +2872,33 @@ wheels = [
 ]
 
 [[package]]
+name = "torch-modules"
+version = "0.0.1"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "numpy" },
+    { name = "omegaconf" },
+    { name = "pillow" },
+    { name = "torch" },
+    { name = "torchvision" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/TorchModules/releases/download/v0.0.1/torch_modules-0.0.1.tar.gz", hash = "sha256:d209b001ba2b20b07593dad1d7f14c610f10ff3c447c57ab4a119734f27ddc9a" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/TorchModules/releases/download/v0.0.1/torch_modules-0.0.1-py3-none-any.whl", hash = "sha256:b87212cf212605c8ae7af1871a0d83575cff6ef224eceb5e0f771fbaa2a294bc" },
+]
+
+[[package]]
+name = "torchcodec"
+version = "1.0.0"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/58/9a/98839d886486831d5cbc8ed683902882f8b1a67f65d4064fde23280cc19f/torchcodec-1.0.0-py3-none-macosx_14_0_arm64.whl", hash = "sha256:7c9af80d753d575d2e0afe51e8ad9d8aed450ce8900bc9015e7139c77c3318f5", size = 4407234, upload-time = "2026-12-02T09:48:11.923Z" },
+    { url = "https://files.pythonhosted.org/packages/ee/2c/c443160760e5e1a77d6e4462714f6b1060e8323177419a18853e5f1954fd/torchcodec-1.0.0-py3-none-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:f75d205638f98528fc839e1664bedcbfc023fb85c3fb2acad45021a5a4fb3437", size = 8851824, upload-time = "2026-12-02T09:48:14.257Z" },
+    { url = "https://files.pythonhosted.org/packages/66/83/217cbee387a4c95d95eaf231944700472cd17a97d336bb3d226875f9e895/torchcodec-1.0.0-py3-none-manylinux_2_27_x86_64.whl", hash = "sha256:8c6e3b826fe8ba9250cf40887a728df15637a251edf0ee18dfee04f733b553da", size = 9981135, upload-time = "2026-12-02T09:48:17.526Z" },
+    { url = "https://files.pythonhosted.org/packages/0a/22/145cc1c00f518ddf06c6fc3b79c9916967d3edb7c8dc208225d64e7e859e/torchcodec-1.0.0-py3-none-win_amd64.whl", hash = "sha256:fe2a6d8b82bb4f84bad97bba0e4c4750abcf073633bdf03a1a40bb9809bf7b27", size = 6392145, upload-time = "2026-12-02T09:48:20.037Z" },
+]
+
+[[package]]
 name = "torchvision"
 version = "0.29.2"
 source = { registry = "https://pypi.org/simple" }
@@ -2972,6 +3016,23 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/e3/05/b17359e1cefb4f909b5e40b1b90a496d987258916dbbf88e842c729f510e/urllib3-2.8.0.tar.gz", hash = "sha256:63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63", size = 458972, upload-time = "2026-09-15T19:29:36.253Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl", hash = "sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3", size = 135717, upload-time = "2026-09-15T19:29:34.577Z" },
+]
+
+[[package]]
+name = "video-handler"
+version = "0.2.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "numpy" },
+    { name = "opencv-contrib-python" },
+    { name = "parameter-validator" },
+    { name = "torch" },
+    { name = "torch-modules" },
+    { name = "torchcodec" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/VideoHandler/releases/download/v0.2.0/video_handler-0.2.0.tar.gz", hash = "sha256:3ae249006a70ee426efbbbb3e7f25eda61c22d5a0af530cc84e6ebfe31b185bb" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/VideoHandler/releases/download/v0.2.0/video_handler-0.2.0-py3-none-any.whl", hash = "sha256:9df4d90d6f090f1d21e5c1c91cceafcc369ba528a7a0f0d938d8fb2c77667057" },
 ]
 
 [[package]]

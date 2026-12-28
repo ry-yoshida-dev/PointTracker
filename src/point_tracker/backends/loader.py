@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from dataclass_initializer import DataclassInitializer
 from image_tools import ImageSize
@@ -14,8 +14,8 @@ from inference_engine import (
     TorchModelRuntime,
 )
 
-from .stream_tracker import StreamTracker
-from .video_model import VideoTrackingModel
+from .offline_model import OfflineTrackingModel
+from .online_model import OnlineTrackingModel
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
@@ -34,10 +34,13 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
         What only this backend needs: the ``parameters`` section of the settings.
     CONFIGURATION : type[ConfigurationT]
         What the tracking logic needs of a checkpoint, saved with its exports.
+    IS_ONLINE_SUPPORTED : bool
+        Whether any checkpoint of the backend tracks frames one by one.
     """
 
     PARAMETERS: type[ParametersT]
     CONFIGURATION: type[ConfigurationT]
+    IS_ONLINE_SUPPORTED: ClassVar[bool] = True
 
     def __init__(self, parameters: Mapping[str, object | None], execution: RuntimeSettings) -> None:
         """
@@ -60,7 +63,9 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
         self._parameters: ParametersT = DataclassInitializer.build(self.PARAMETERS, dict(parameters))
         self._execution: RuntimeSettings = execution
 
-    def load_checkpoint(self, checkpoint: Path) -> tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]:
+    def load_checkpoint(
+        self, checkpoint: Path
+    ) -> tuple[OfflineTrackingModel, Callable[[], OnlineTrackingModel] | None]:
         """
         Load the tracking models of a checkpoint, run by PyTorch.
 
@@ -71,7 +76,7 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
 
         Returns
         -------
-        tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]
+        tuple[OfflineTrackingModel, Callable[[], OnlineTrackingModel] | None]
             As ``assemble`` returns them.
         """
         configuration, models = self.read_checkpoint(checkpoint)
@@ -86,7 +91,7 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
 
     def load_export(
         self, directory: Path, model_names: Mapping[str, str], configuration: JsonObject
-    ) -> tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]:
+    ) -> tuple[OfflineTrackingModel, Callable[[], OnlineTrackingModel] | None]:
         """
         Load the tracking models of an export, run by ONNX Runtime or a Triton server.
 
@@ -101,7 +106,7 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
 
         Returns
         -------
-        tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]
+        tuple[OfflineTrackingModel, Callable[[], OnlineTrackingModel] | None]
             As ``assemble`` returns them.
 
         Raises
@@ -135,7 +140,7 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
     @abstractmethod
     def assemble(
         self, configuration: ConfigurationT, runtimes: Mapping[str, ModelRuntime]
-    ) -> tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]:
+    ) -> tuple[OfflineTrackingModel, Callable[[], OnlineTrackingModel] | None]:
         """
         Build the tracking models of the backend on what runs the models of a checkpoint.
 
@@ -148,9 +153,9 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
 
         Returns
         -------
-        tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]
-            Model tracking whole videos, and what opens the tracker of a new stream, None when the checkpoint cannot
-            stream.
+        tuple[OfflineTrackingModel, Callable[[], OnlineTrackingModel] | None]
+            Model tracking whole videos, and what opens an online model for a new video, None when the checkpoint cannot
+            track online.
 
         Raises
         ------

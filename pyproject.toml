@@ -49,6 +49,7 @@ dev = [
     "pytest>=8.0",
     "pyyaml>=6.0",
     "types-PyYAML>=6.0",
+    "video-handler>=0.2.0",
     "mypy>=1.13",
     "basedpyright>=1.20",
     "ruff>=0.8",
@@ -97,7 +98,7 @@ convention = "numpy"
 
 [tool.uv]
 exclude-newer = "7 days"
-exclude-newer-package = {alltracker = false, array-type = false, array-utility = false, cartesian-axis-3d = false, color = false, cotracker = false, dataclass-initializer = false, file-downloader = false, geometry = false, handedness-rotation = false, hugging-face-account = false, image-container = false, image-drawing = false, image-tools = false, inference-engine = false, license-kit = false, model-downloader = false, rotation = false, tapnet = false, units = false}
+exclude-newer-package = {alltracker = false, array-type = false, array-utility = false, cartesian-axis-3d = false, color = false, cotracker = false, dataclass-initializer = false, file-downloader = false, geometry = false, handedness-rotation = false, hugging-face-account = false, image-container = false, image-drawing = false, image-tools = false, inference-engine = false, license-kit = false, model-downloader = false, parameter-validator = false, rotation = false, tapnet = false, torch-modules = false, units = false, video-handler = false}
 
 [[tool.uv.index]]
 name = "ry-yoshida-dev"
@@ -118,3 +119,4 @@ inference-engine = {index = "ry-yoshida-dev"}
 license-kit = {index = "ry-yoshida-dev"}
 model-downloader = {index = "ry-yoshida-dev"}
 tapnet = {index = "ry-yoshida-dev"}
+video-handler = {index = "ry-yoshida-dev"}

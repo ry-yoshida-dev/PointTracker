@@ -7,11 +7,11 @@ from array_type import Float64Array
 from image_container import ImageBatch
 from image_tools import ImageSize
 
-from point_tracker import StreamTracker, TrackEstimate
-from point_tracker.backends.stream_replay import StreamReplayVideoTrackingModel
+from point_tracker import OnlineTrackingModel, TrackEstimate
+from point_tracker.backends.online_replay import OnlineReplayTrackingModel
 from point_tracker.backends.tapnet_frame_adapter import TapnetFrameAdapter
-from point_tracker.backends.tapnext.stream_tracker import TapNextStreamTracker
-from point_tracker.backends.tapnext.video_model import TapNextVideoTrackingModel
+from point_tracker.backends.tapnext.offline_model import TapNextOfflineTrackingModel
+from point_tracker.backends.tapnext.online_model import TapNextOnlineTrackingModel
 from point_tracker.queries import QueryPoints
 
 from .stub_backends import IMAGE_SIZE, SIZE, StubCausalTapir, StubTapir, StubTapNext
@@ -70,13 +70,13 @@ def test_tapir_averages_refinement_levels_over_point_batches(point_batch_size: i
 
 @pytest.mark.parametrize("point_batch_size", [1, 4])
 def test_causal_tapir_tracks_points_from_the_frame_they_join(point_batch_size: int) -> None:
-    tracker: StreamTracker = StubCausalTapir().open_stream(point_batch_size)
+    tracker: OnlineTrackingModel = StubCausalTapir().open_online_model(point_batch_size)
     frame: ImageBatch = frames_of(1)
 
-    first: TrackEstimate = tracker.push(frame, np.array([[3.0, 4.0]]))
-    tracker.push(frame, np.zeros((0, 2)))
-    third: TrackEstimate = tracker.push(frame, np.array([[10.0, 20.0], [1.0, 1.0]]))
-    fourth: TrackEstimate = tracker.push(frame, np.zeros((0, 2)))
+    first: TrackEstimate = tracker.track(frame, np.array([[3.0, 4.0]]))
+    tracker.track(frame, np.zeros((0, 2)))
+    third: TrackEstimate = tracker.track(frame, np.array([[10.0, 20.0], [1.0, 1.0]]))
+    fourth: TrackEstimate = tracker.track(frame, np.zeros((0, 2)))
 
     np.testing.assert_allclose(first.coordinates[0], [[3.0, 4.0]], atol=1e-5)
     np.testing.assert_allclose(third.coordinates[0], [[5.0, 6.0], [10.0, 20.0], [1.0, 1.0]], atol=1e-5)
@@ -85,9 +85,7 @@ def test_causal_tapir_tracks_points_from_the_frame_they_join(point_batch_size: i
 
 
 def test_causal_tapir_replay_fills_frames_before_the_query() -> None:
-    replay: StreamReplayVideoTrackingModel = StreamReplayVideoTrackingModel(
-        partial(StubCausalTapir().open_stream, 4), 0.5
-    )
+    replay: OnlineReplayTrackingModel = OnlineReplayTrackingModel(partial(StubCausalTapir().open_online_model, 4), 0.5)
 
     estimate: TrackEstimate = replay.track(frames_of(4), queries_of([2], [(10.0, 20.0)]), is_bidirectional=True)
 
@@ -96,7 +94,7 @@ def test_causal_tapir_replay_fills_frames_before_the_query() -> None:
 
 def test_tapnext_tracks_late_points_backward_on_the_reversed_video() -> None:
     stub: StubTapNext = StubTapNext()
-    model: TapNextVideoTrackingModel = TapNextVideoTrackingModel(
+    model: TapNextOfflineTrackingModel = TapNextOfflineTrackingModel(
         stub.runtimes(), StubTapNext.CONFIGURATION, is_certainty_weighted=False
     )
     queries: QueryPoints = queries_of([0, 3], [(3.0, 4.0), (10.0, 20.0)])
@@ -111,7 +109,7 @@ def test_tapnext_tracks_late_points_backward_on_the_reversed_video() -> None:
 
 def test_tapnext_forward_tracks_from_the_query_frame_without_a_backward_run() -> None:
     stub: StubTapNext = StubTapNext()
-    model: TapNextVideoTrackingModel = TapNextVideoTrackingModel(
+    model: TapNextOfflineTrackingModel = TapNextOfflineTrackingModel(
         stub.runtimes(), StubTapNext.CONFIGURATION, is_certainty_weighted=True
     )
 
@@ -122,16 +120,16 @@ def test_tapnext_forward_tracks_from_the_query_frame_without_a_backward_run() ->
     assert len(stub.step.calls) == 4
 
 
-def test_tapnext_stream_adds_points_on_their_frame() -> None:
+def test_tapnext_online_adds_points_on_their_frame() -> None:
     stub: StubTapNext = StubTapNext()
-    tracker: StreamTracker = TapNextStreamTracker(
+    tracker: OnlineTrackingModel = TapNextOnlineTrackingModel(
         stub.runtimes(), StubTapNext.CONFIGURATION, is_certainty_weighted=False
     )
     frame: ImageBatch = frames_of(1)
 
-    empty: TrackEstimate = tracker.push(frame, np.zeros((0, 2)))
-    tracker.push(frame, np.array([[3.0, 4.0]]))
-    last: TrackEstimate = tracker.push(frame, np.array([[10.0, 20.0]]))
+    empty: TrackEstimate = tracker.track(frame, np.zeros((0, 2)))
+    tracker.track(frame, np.array([[3.0, 4.0]]))
+    last: TrackEstimate = tracker.track(frame, np.array([[10.0, 20.0]]))
 
     assert empty.point_count == 0
     np.testing.assert_allclose(last.coordinates[0], [[4.0, 5.0], [10.0, 20.0]], atol=1e-5)

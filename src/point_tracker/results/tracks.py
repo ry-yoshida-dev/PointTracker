@@ -206,17 +206,18 @@ class PointTracks:
     @classmethod
     def from_frames(cls, frames: Sequence[PointFrame], query_frame_indices: Int64Array) -> "PointTracks":
         """
-        Gather the frames of a stream into tracks.
+        Gather the frames an online tracker returned into tracks.
 
-        A stream settles frames holding the points added so far, so earlier frames may hold fewer points than later
-        ones; the missing points get no position there.
+        An online tracker settles frames holding the points added so far, so earlier frames may hold fewer points than
+        later ones; the missing points get no position there.
 
         Parameters
         ----------
         frames : Sequence[PointFrame]
-            Frames 0, 1, ... in order, e.g. every frame ``TrackingStream.push`` and ``finish`` returned.
+            Frames 0, 1, ... in order, e.g. every frame ``OnlinePointTracker.track`` and
+            ``finish`` returned.
         query_frame_indices : Int64Array
-            Frame each point of the last frame was queried on, e.g. ``TrackingStream.query_frame_indices``.
+            Frame each point of the last frame was queried on, e.g. ``OnlinePointTracker.query_frame_indices``.
 
         Returns
         -------

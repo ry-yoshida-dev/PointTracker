@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from functools import partial
 
 import numpy as np
 import pytest
@@ -6,19 +7,19 @@ import torch
 from array_type import Float64Array
 from image_container import ImageBatch
 from image_tools import ImageSize
+from license_kit import License
 
 from point_tracker import (
     CoordinatesPointSelector,
+    OnlinePointTracker,
     PointFrame,
-    StreamTracker,
     TrackEstimate,
-    TrackingStream,
 )
 from point_tracker.backends.alltracker.checkpoint_configuration import AllTrackerCheckpointConfiguration
 from point_tracker.backends.alltracker.frame_adapter import AllTrackerFrameAdapter
 from point_tracker.backends.alltracker.model_runtimes import AllTrackerModelRuntimes
-from point_tracker.backends.alltracker.stream_tracker import AllTrackerStreamTracker
-from point_tracker.backends.alltracker.video_model import AllTrackerVideoTrackingModel
+from point_tracker.backends.alltracker.offline_model import AllTrackerOfflineTrackingModel
+from point_tracker.backends.alltracker.online_model import AllTrackerOnlineTrackingModel
 from point_tracker.queries import QueryPoints
 
 from .function_model import FunctionModel
@@ -92,7 +93,7 @@ def test_frame_adapter_follows_the_demo_size() -> None:
 @pytest.mark.parametrize("frame_count", [1, 3, 4, 7, 10])
 def test_offline_tracks_both_directions_from_each_query_frame(frame_count: int) -> None:
     models: StubModels = StubModels()
-    model: AllTrackerVideoTrackingModel = AllTrackerVideoTrackingModel(
+    model: AllTrackerOfflineTrackingModel = AllTrackerOfflineTrackingModel(
         models.runtimes, CONFIGURATION, MODEL_SIZE, frame_batch_size=3
     )
     query_frame: int = frame_count // 2
@@ -109,7 +110,7 @@ def test_offline_tracks_both_directions_from_each_query_frame(frame_count: int) 
 
 
 def test_forward_leaves_frames_before_the_query_untracked() -> None:
-    model: AllTrackerVideoTrackingModel = AllTrackerVideoTrackingModel(
+    model: AllTrackerOfflineTrackingModel = AllTrackerOfflineTrackingModel(
         StubModels().runtimes, CONFIGURATION, MODEL_SIZE, frame_batch_size=8
     )
     queries: QueryPoints = QueryPoints(frame_indices=np.array([3], dtype=np.int64), coordinates=np.array([[5.0, 6.0]]))
@@ -121,10 +122,13 @@ def test_forward_leaves_frames_before_the_query_untracked() -> None:
 
 
 @pytest.mark.parametrize("frame_count", [2, 5, 9])
-def test_stream_matches_offline_forward_tracking(frame_count: int) -> None:
+def test_online_matches_offline_forward_tracking(frame_count: int) -> None:
     models: StubModels = StubModels()
-    tracker: StreamTracker = AllTrackerStreamTracker(models.runtimes, CONFIGURATION, MODEL_SIZE)
-    stream: TrackingStream = TrackingStream(tracker, AllTrackerVideoTrackingModel.default_visibility_threshold)
+    tracker: OnlinePointTracker = OnlinePointTracker(
+        partial(AllTrackerOnlineTrackingModel, models.runtimes, CONFIGURATION, MODEL_SIZE),
+        License.MIT,
+        AllTrackerOfflineTrackingModel.default_visibility_threshold,
+    )
     frames: ImageBatch = indexed_frames(frame_count)
     late_frame: int = min(3, frame_count - 1)
     settled: list[PointFrame] = []
@@ -135,9 +139,9 @@ def test_stream_matches_offline_forward_tracking(frame_count: int) -> None:
             selector = CoordinatesPointSelector.from_coordinates([(5.0, 6.0)])
         elif index == late_frame:
             selector = CoordinatesPointSelector.from_coordinates([(20.0, 10.0)])
-        settled.extend(stream.push(frames[index], selector))
+        settled.extend(tracker.track(frames[index], selector))
         settled_counts.append(len(settled))
-    settled.extend(stream.finish())
+    settled.extend(tracker.finish())
 
     assert [frame.frame_index for frame in settled] == list(range(frame_count))
     assert len(models.encoder.calls) == frame_count

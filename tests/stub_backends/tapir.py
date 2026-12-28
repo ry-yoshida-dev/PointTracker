@@ -5,7 +5,7 @@ from image_tools import ImageSize
 
 from point_tracker.backends.tapir.feature_levels import TapirFeatureLevels
 from point_tracker.backends.tapir.model_runtimes import TapirModelRuntimes
-from point_tracker.backends.tapir.video_model import TapirVideoTrackingModel
+from point_tracker.backends.tapir.offline_model import TapirOfflineTrackingModel
 
 from ..function_model import FunctionModel
 from .values import CONFIDENT, IMAGE_SIZE, SIZE
@@ -50,8 +50,8 @@ class StubTapir:
             self._estimate,
         )
 
-    def model(self, frame_batch_size: int, point_batch_size: int) -> TapirVideoTrackingModel:
-        return TapirVideoTrackingModel(
+    def model(self, frame_batch_size: int, point_batch_size: int) -> TapirOfflineTrackingModel:
+        return TapirOfflineTrackingModel(
             TapirModelRuntimes(self.models), IMAGE_SIZE, self.LEVELS, frame_batch_size, point_batch_size
         )
 

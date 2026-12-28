@@ -9,15 +9,15 @@ from image_container import ImageBatch
 
 from ...queries import QueryPoints
 from ..estimate import TrackEstimate
+from ..offline_model import OfflineTrackingModel
 from ..tapnet_frame_adapter import TapnetFrameAdapter
-from ..video_model import VideoTrackingModel
 from .checkpoint_configuration import TapNextCheckpointConfiguration
 from .model_runtimes import TapNextModelRuntimes
 from .recurrent_run import TapNextRecurrentRun
 
 
 @dataclass(frozen=True, eq=False)
-class TapNextVideoTrackingModel(VideoTrackingModel):
+class TapNextOfflineTrackingModel(OfflineTrackingModel):
     """
     TAPNext over a whole video, as the authors evaluate it.
 

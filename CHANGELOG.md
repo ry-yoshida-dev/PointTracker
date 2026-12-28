@@ -8,13 +8,30 @@ the API.
 ## [Unreleased]
 
 Tracking results are bit-identical for 8-bit RGB frames, except those of the online CoTracker3 checkpoint over a whole
-video, which differ in the last bits (2e-5 pixels in a test): its frames now have the memory layout streams already had.
+video, which differ in the last bits (2e-5 pixels in a test): its frames now have the memory layout online tracking
+already had.
 
 ### Changed
 
+- **Breaking:** there is one tracker per way of tracking, each loaded directly: `OfflinePointTracker` tracks whole videos
+  and `OnlinePointTracker` frames that arrive one by one. A backend that cannot track online is rejected by
+  `TrackerLoader.load_online` before anything is downloaded.
+
+  | Before | After |
+  | ------ | ----- |
+  | `TrackerLoader.load` | `TrackerLoader.load_offline`, `TrackerLoader.load_online` |
+  | `PointTracker.track(frames, selector, frame_index)` | `OfflinePointTracker.track(frames, {frame_index: selector})` |
+  | `start_session`, `TrackingSession.add_points` and `track` | `OfflinePointTracker.track(frames, {0: ..., 40: ...})` |
+  | `start_stream`, `TrackingStream.push` | `OnlinePointTracker.track` |
+  | another `start_stream` | `OnlinePointTracker.for_new_video` |
+  | `PointTracker.is_streaming_supported` | `IS_ONLINE_SUPPORTED` of the backend loader |
+  | `VideoTrackingModel`, `backends.video_model`, also of each backend | `OfflineTrackingModel`, `backends.offline_model` |
+  | `StreamTracker` and its `push`, `backends.stream_tracker`, also of each backend | `OnlineTrackingModel` and `track`, `backends.online_model` |
+  | `backends.stream_replay.StreamReplayVideoTrackingModel` | `backends.online_replay.OnlineReplayTrackingModel` |
+
 - **Breaking:** the frames of a video are an `ImageBatch` of `image-container`, in place of `VideoFrames`.
-  `PointTracker.start_session` and `track` take one, or a sequence of images; `TrackingSession.frames`,
-  `VideoTrackingModel.track` and `StreamTracker.push` hold or take one, a stream frame being a batch of one.
+  `OfflinePointTracker.track` takes one, or a sequence of images; `OfflineTrackingModel.track` and
+  `OnlineTrackingModel.track` take one, a single frame being a batch of one.
 - Transparent PIL frames are composited over white and 16-bit ones scaled down to 8 bits, instead of dropping the alpha
   channel and clipping.
 - **Breaking:** each backend declares its checkpoints in its folder. `TRACKER_WEIGHTS` is still in `point_tracker`.
@@ -29,6 +46,7 @@ video, which differ in the last bits (2e-5 pixels in a test): its frames now hav
 
 ### Removed
 
+- **Breaking:** `TrackingSession`, `TrackingStream` and `PointTracker`, whose `settings` the caller already has.
 - **Breaking:** `VideoFrames` and `FrameInput`.
 
   | Before | After |

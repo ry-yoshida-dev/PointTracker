@@ -3,15 +3,15 @@ from array_type import Float64Array
 from image_container import ImageBatch
 
 from point_tracker import (
+    OfflineTrackingModel,
     TrackEstimate,
-    VideoTrackingModel,
 )
 from point_tracker.queries import QueryPoints
 
 from .motion import DRIFT, SCORE
 
 
-class DriftingVideoTrackingModel(VideoTrackingModel):
+class DriftingOfflineTrackingModel(OfflineTrackingModel):
     """Offline model tracking in both directions: position = query + (t - query_frame) * DRIFT."""
 
     default_visibility_threshold: float = 0.5

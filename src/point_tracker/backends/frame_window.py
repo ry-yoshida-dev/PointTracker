@@ -3,7 +3,7 @@ class FrameWindow[ItemT]:
     Per-frame items (e.g. feature maps) of a window of frames sliding over frames that arrive one by one.
 
     The window holds ``length`` frames from ``start``; it is complete once its last frame has arrived. ``take`` gives
-    its items, repeating the newest one for frames that have not arrived (at the end of a stream), then slides the
+    its items, repeating the newest one for frames that have not arrived (at the end of a video), then slides the
     window by ``step`` and drops the items no later window holds.
     """
 

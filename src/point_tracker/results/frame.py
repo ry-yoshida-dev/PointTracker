@@ -15,7 +15,7 @@ class PointFrame(PointPositions):
     Attributes
     ----------
     frame_index : int
-        Index of the frame in the video or stream.
+        Index of the frame in the video.
     point_ids : Int64Array
         Identifiers of the points, shape (N,).
     coordinates : Float64Array

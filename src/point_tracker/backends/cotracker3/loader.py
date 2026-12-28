@@ -7,14 +7,14 @@ import torch
 from inference_engine import ModelRuntime, OnnxModelSource
 
 from ..loader import BackendLoader
-from ..stream_replay import StreamReplayVideoTrackingModel
-from ..stream_tracker import StreamTracker
-from ..video_model import VideoTrackingModel
+from ..offline_model import OfflineTrackingModel
+from ..online_model import OnlineTrackingModel
+from ..online_replay import OnlineReplayTrackingModel
 from .checkpoint_configuration import CoTracker3CheckpointConfiguration
 from .model_runtimes import CoTracker3ModelRuntimes
+from .offline_model import CoTracker3OfflineTrackingModel
+from .online_model import CoTracker3OnlineTrackingModel
 from .parameters import CoTracker3Parameters
-from .stream_tracker import CoTracker3StreamTracker
-from .video_model import CoTracker3VideoTrackingModel
 
 if TYPE_CHECKING:
     from cotracker.graphs import CoTrackerThreeGraphs
@@ -24,7 +24,7 @@ class CoTracker3BackendLoader(BackendLoader[CoTracker3Parameters, CoTracker3Chec
     """
     Loads CoTracker3 checkpoints with ``cotracker.graphs`` of the ``cotracker`` package.
 
-    The offline checkpoint becomes an offline model; the online checkpoint streams, and tracks whole videos by
+    The offline checkpoint becomes an offline model; the online checkpoint tracks online, and whole videos by
     replaying them.
     """
 
@@ -72,9 +72,9 @@ class CoTracker3BackendLoader(BackendLoader[CoTracker3Parameters, CoTracker3Chec
         self,
         configuration: CoTracker3CheckpointConfiguration,
         runtimes: Mapping[str, ModelRuntime],
-    ) -> tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]:
+    ) -> tuple[OfflineTrackingModel, Callable[[], OnlineTrackingModel] | None]:
         """
-        Build the offline model, or the streams and their replay over videos.
+        Build the offline model, or the online one and the replay of it over videos.
 
         Parameters
         ----------
@@ -85,8 +85,8 @@ class CoTracker3BackendLoader(BackendLoader[CoTracker3Parameters, CoTracker3Chec
 
         Returns
         -------
-        tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]
-            The offline model alone, or the replay of streams and what opens one.
+        tuple[OfflineTrackingModel, Callable[[], OnlineTrackingModel] | None]
+            The offline model alone, or the replay of the online one and what opens one.
 
         Raises
         ------
@@ -97,19 +97,19 @@ class CoTracker3BackendLoader(BackendLoader[CoTracker3Parameters, CoTracker3Chec
         models: CoTracker3ModelRuntimes = CoTracker3ModelRuntimes(runtimes)
         if not configuration.is_online:
             support_grid_size: int = self._support_grid_size(self.OFFLINE_SUPPORT_GRID_SIZE)
-            video_model: CoTracker3VideoTrackingModel = CoTracker3VideoTrackingModel(
+            offline_model: CoTracker3OfflineTrackingModel = CoTracker3OfflineTrackingModel(
                 models, configuration, support_grid_size, self._execution.batch_size
             )
-            return video_model, None
-        open_stream: Callable[[], StreamTracker] = partial(
-            CoTracker3StreamTracker,
+            return offline_model, None
+        open_online_model: Callable[[], OnlineTrackingModel] = partial(
+            CoTracker3OnlineTrackingModel,
             models,
             configuration,
             self._support_grid_size(self.ONLINE_SUPPORT_GRID_SIZE),
         )
         return (
-            StreamReplayVideoTrackingModel(open_stream, CoTracker3StreamTracker.VISIBILITY_THRESHOLD),
-            open_stream,
+            OnlineReplayTrackingModel(open_online_model, CoTracker3OnlineTrackingModel.VISIBILITY_THRESHOLD),
+            open_online_model,
         )
 
     def _support_grid_size(self, default: int) -> int:

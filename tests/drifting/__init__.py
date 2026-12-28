@@ -1,5 +1,5 @@
 from .motion import DRIFT, SCORE
-from .stream_tracker import DelayedDriftingStreamTracker
-from .video_model import DriftingVideoTrackingModel
+from .offline_model import DriftingOfflineTrackingModel
+from .online_model import DelayedDriftingOnlineTrackingModel
 
-__all__ = ["DRIFT", "SCORE", "DelayedDriftingStreamTracker", "DriftingVideoTrackingModel"]
+__all__ = ["DRIFT", "SCORE", "DelayedDriftingOnlineTrackingModel", "DriftingOfflineTrackingModel"]

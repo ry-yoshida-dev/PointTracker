@@ -8,13 +8,13 @@ from image_tools import ImageSize
 from inference_engine import ModelRuntime, OnnxModelSource
 
 from ..loader import BackendLoader
-from ..stream_tracker import StreamTracker
-from ..video_model import VideoTrackingModel
+from ..offline_model import OfflineTrackingModel
+from ..online_model import OnlineTrackingModel
 from .checkpoint_configuration import TapNextCheckpointConfiguration
 from .model_runtimes import TapNextModelRuntimes
+from .offline_model import TapNextOfflineTrackingModel
+from .online_model import TapNextOnlineTrackingModel
 from .parameters import TapNextParameters
-from .stream_tracker import TapNextStreamTracker
-from .video_model import TapNextVideoTrackingModel
 
 if TYPE_CHECKING:
     from tapnet.graphs.tapnext import TapNextGraphs
@@ -24,7 +24,7 @@ class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointCon
     """
     Loads BootsTAPNext and TAPNext++ checkpoints with ``tapnet.graphs`` of the ``tapnet`` package.
 
-    They stream, and track whole videos as the authors evaluate them.
+    They track online, and whole videos as the authors evaluate them.
     """
 
     PARAMETERS: type[TapNextParameters] = TapNextParameters
@@ -71,9 +71,9 @@ class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointCon
 
     def assemble(
         self, configuration: TapNextCheckpointConfiguration, runtimes: Mapping[str, ModelRuntime]
-    ) -> tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]:
+    ) -> tuple[OfflineTrackingModel, Callable[[], OnlineTrackingModel] | None]:
         """
-        Build the offline model and the streams.
+        Build the offline and online models.
 
         Parameters
         ----------
@@ -84,8 +84,8 @@ class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointCon
 
         Returns
         -------
-        tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]
-            The offline model and what opens a stream.
+        tuple[OfflineTrackingModel, Callable[[], OnlineTrackingModel] | None]
+            The offline model and what opens an online one.
 
         Raises
         ------
@@ -96,8 +96,8 @@ class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointCon
         models: TapNextModelRuntimes = TapNextModelRuntimes(runtimes)
         is_weighted: bool = self._parameters.is_certainty_weighted
         return (
-            TapNextVideoTrackingModel(models, configuration, is_weighted),
-            partial(TapNextStreamTracker, models, configuration, is_weighted),
+            TapNextOfflineTrackingModel(models, configuration, is_weighted),
+            partial(TapNextOnlineTrackingModel, models, configuration, is_weighted),
         )
 
     def _sources(self, graphs: "TapNextGraphs") -> dict[str, OnnxModelSource]:

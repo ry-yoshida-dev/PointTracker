@@ -11,7 +11,7 @@ key="point_tracker")` builds it. A preset is a starting point to copy into an ap
 - `parameters`: the fields of the backend's parameter dataclass; `null` keeps the authors' value. `TrackerLoader`
   refuses an unknown one.
 - `execution.batch_size`: frames encoded per forward pass over a whole video (`cotracker3` offline, `tapir`,
-  `alltracker`); the others, and streams, take one frame at a time.
+  `alltracker`); the others, and online tracking, take one frame at a time.
 - `execution.runtime`: presets load the checkpoint with PyTorch. For ONNX Runtime or Triton, export it, then set
   `runtime` and point `weights.name` at the export directory.
 - `execution.onnx_runtime`: the accelerator (`auto` follows `device`) and the options of each provider, e.g.
@@ -26,9 +26,9 @@ AllTracker resizes to the size of the authors' demo, which needs several GB per 
 
 | Component | Description |
 | --------- | ----------- |
-| [cotracker3/](./cotracker3) | CoTracker3 `offline` (whole video at once) and `online` (sliding windows, streaming). |
+| [cotracker3/](./cotracker3) | CoTracker3 `offline` (whole video at once) and `online` (sliding windows). |
 | [tapir/](./tapir) | `tapir`, `bootstapir` (256x256) and `bootstapir_512` (two refinement levels). |
-| [causal_tapir/](./causal_tapir) | Causal `bootstapir` (streaming). |
+| [causal_tapir/](./causal_tapir) | Causal `bootstapir`. |
 | [tapnext/](./tapnext) | `bootstapnext`, `tapnextpp` (256x256) and `tapnextpp_512` (512x512). |
 | [alltracker/](./alltracker) | `alltracker`, `alltracker_kubric`, `tiny`, `tiny_kubric`, at the demo size (longer side 1024). |
 

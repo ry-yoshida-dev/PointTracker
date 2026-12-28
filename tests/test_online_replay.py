@@ -5,10 +5,10 @@ from array_type import Float64Array
 from image_container import ImageBatch
 
 from point_tracker import TrackEstimate
-from point_tracker.backends.stream_replay import StreamReplayVideoTrackingModel
+from point_tracker.backends.online_replay import OnlineReplayTrackingModel
 from point_tracker.queries import QueryPoints
 
-from .drifting import DelayedDriftingStreamTracker
+from .drifting import DelayedDriftingOnlineTrackingModel
 
 QUERIES: QueryPoints = QueryPoints(
     frame_indices=np.array([3, 0, 3], dtype=np.int64),
@@ -17,7 +17,7 @@ QUERIES: QueryPoints = QueryPoints(
 
 
 def test_forward_replay_starts_each_point_on_its_query_frame(frames: ImageBatch) -> None:
-    estimate: TrackEstimate = StreamReplayVideoTrackingModel(partial(DelayedDriftingStreamTracker, 2), 0.5).track(
+    estimate: TrackEstimate = OnlineReplayTrackingModel(partial(DelayedDriftingOnlineTrackingModel, 2), 0.5).track(
         frames, QUERIES, is_bidirectional=False
     )
     times: Float64Array = np.arange(len(frames), dtype=np.float64)
@@ -28,11 +28,11 @@ def test_forward_replay_starts_each_point_on_its_query_frame(frames: ImageBatch)
 
 
 def test_bidirectional_replay_fills_frames_before_the_query_backwards(frames: ImageBatch) -> None:
-    estimate: TrackEstimate = StreamReplayVideoTrackingModel(partial(DelayedDriftingStreamTracker, 1), 0.5).track(
+    estimate: TrackEstimate = OnlineReplayTrackingModel(partial(DelayedDriftingOnlineTrackingModel, 1), 0.5).track(
         frames, QUERIES, is_bidirectional=True
     )
     times: Float64Array = np.arange(len(frames), dtype=np.float64)
-    # The reversed stream drifts towards earlier frames, so positions before the query grow backwards in time.
+    # The reversed run drifts towards earlier frames, so positions before the query grow backwards in time.
     expected: Float64Array = np.where(times < 3, 30.0 + (3 - times), 30.0 + (times - 3))
     np.testing.assert_allclose(estimate.coordinates[:, 2, 0], expected)
     assert not bool(np.isnan(estimate.coordinates).any())

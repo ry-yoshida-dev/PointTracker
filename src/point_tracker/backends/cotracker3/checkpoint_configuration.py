@@ -62,7 +62,7 @@ class CoTracker3CheckpointConfiguration:
     @property
     def is_online(self) -> bool:
         """
-        Whether the checkpoint slides over videos by half a window, so it can stream.
+        Whether the checkpoint slides over videos by half a window, so it can track online.
 
         A checkpoint records no mode, only the length of its time embedding: the released offline checkpoint has 60
         frames, so any other length is taken for an online checkpoint, as in the authors' code.

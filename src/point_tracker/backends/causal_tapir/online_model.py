@@ -6,7 +6,7 @@ from image_container import ImageBatch
 from image_tools import ImageSize
 
 from ..estimate import TrackEstimate
-from ..stream_tracker import StreamTracker
+from ..online_model import OnlineTrackingModel
 from ..tapir_logits import TapirLogits
 from ..tapnet_frame_adapter import TapnetFrameAdapter
 from .checkpoint_configuration import CausalTapirCheckpointConfiguration
@@ -14,9 +14,9 @@ from .history import CausalTapirPointHistory
 from .model_runtimes import CausalTapirModelRuntimes
 
 
-class CausalTapirStreamTracker(StreamTracker):
+class CausalTapirOnlineTrackingModel(OnlineTrackingModel):
     """
-    Causal TAPIR over a stream: every frame settles as it arrives.
+    Causal TAPIR frame by frame: every frame settles as it arrives.
 
     A point's query features are sampled on the frame it is added on, and its causal history starts there, as in
     the authors' online model. Points are tracked independently, in batches of ``point_batch_size``. The visibility
@@ -32,7 +32,7 @@ class CausalTapirStreamTracker(StreamTracker):
         point_batch_size: int,
     ) -> None:
         """
-        Open an empty stream.
+        Start a video without frames and points.
 
         Parameters
         ----------
@@ -50,7 +50,7 @@ class CausalTapirStreamTracker(StreamTracker):
         self._history: CausalTapirPointHistory | None = None
         self._frame_count: int = 0
 
-    def push(self, frame: ImageBatch, new_coordinates: Float64Array) -> TrackEstimate:
+    def track(self, frame: ImageBatch, new_coordinates: Float64Array) -> TrackEstimate:
         """
         Add the points queried on the next frame and track every point on it.
 
@@ -107,7 +107,7 @@ class CausalTapirStreamTracker(StreamTracker):
 
     def finish(self) -> TrackEstimate:
         """
-        End the stream; every frame has settled already.
+        End the video; every frame has settled already.
 
         Returns
         -------

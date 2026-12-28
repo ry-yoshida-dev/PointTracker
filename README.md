@@ -3,18 +3,18 @@
 ## Overview
 
 `point_tracker` puts pixel-level point trackers behind one model-independent interface. Query points (given
-coordinates, a grid, the pixels of a mask, or every pixel) are tracked through a video offline, with points added on
-any frame and tracked forward or in both directions, or causally as a stream that takes one frame at a time and
-returns each frame once it has settled. Every backend returns the same `PointTracks` of coordinates and visibility,
+coordinates, a grid, the pixels of a mask, or every pixel) are tracked through a whole video offline, with points
+selected on any frame and tracked forward or in both directions, or online, taking one frame at a time and returning
+each frame once it has settled. Every backend returns the same `PointTracks` of coordinates and visibility,
 convertible to `geometry.Points2D`. Models are swapped by configuration only, through `PointTrackerSettings` or a YAML
 preset under [config/](src/point_tracker/config/README.md), and run on PyTorch, or on ONNX Runtime or a Triton
 Inference Server after an export, with the same code and results.
 
-| Backend | Models | Presets | Offline | Stream |
+| Backend | Models | Presets | Offline | Online |
 | ------- | ------ | ------- | ------- | ------ |
 | `cotracker3` | CoTracker3 | `offline`, `online` | both | `online` (delay of half a window) |
 | `tapir` | TAPIR, BootsTAPIR | `tapir`, `bootstapir`, `bootstapir_512` | yes | no |
-| `causal_tapir` | Causal BootsTAPIR | `bootstapir` | by replaying the stream | yes |
+| `causal_tapir` | Causal BootsTAPIR | `bootstapir` | by replaying the frames | yes |
 | `tapnext` | BootsTAPNext, TAPNext++ | `bootstapnext`, `tapnextpp`, `tapnextpp_512` | yes | yes |
 | `alltracker` | AllTracker | `alltracker`, `alltracker_kubric`, `tiny`, `tiny_kubric` | yes | yes (delay of up to one window) |
 
@@ -50,52 +50,53 @@ from point_tracker import GridPointSelector, PointTrackerSettings, TrackerBacken
 settings = PointTrackerSettings(
     backend=TrackerBackend.COTRACKER3, weights=WeightsSettings(name="cotracker3-scaled-offline")
 )
-tracker = TrackerLoader.load(settings)
-tracks = tracker.track(frames, GridPointSelector.with_spacing(16.0))
+tracker = TrackerLoader.load_offline(settings)
+tracks = tracker.track(frames, {0: GridPointSelector.with_spacing(16.0)})
 for frame in tracks:
     points = frame.to_points(is_visible_only=True)
 ```
 
-Add points on several frames of one video:
+Track points selected on several frames, keyed by frame index:
 
 ```python
 from image_container import BinaryImage
 
 from point_tracker import CoordinatesPointSelector, MaskPointSelector
 
-session = tracker.start_session(frames)
-session.add_points(0, CoordinatesPointSelector.from_coordinates([(120.0, 80.0), (300.5, 210.0)]))
-object_ids = session.add_points(40, MaskPointSelector.with_spacing(BinaryImage(value=object_mask), 8.0))
-tracks = session.track()  # is_bidirectional=False leaves the frames before each query frame out
-object_tracks = tracks.select(object_ids)
+selectors = {
+    0: CoordinatesPointSelector.from_coordinates([(120.0, 80.0), (300.5, 210.0)]),
+    40: MaskPointSelector.with_spacing(BinaryImage(value=object_mask), 8.0),
+}
+tracks = tracker.track(frames, selectors)  # is_bidirectional=False leaves the frames before each selection out
+object_tracks = tracks.select(tracks.point_ids[tracks.query_frame_indices == 40])
 ```
 
-Stream a camera with the online checkpoint:
+Track a camera with the online checkpoint:
 
 ```python
 settings = PointTrackerSettings(
     backend=TrackerBackend.COTRACKER3, weights=WeightsSettings(name="cotracker3-scaled-online")
 )
-tracker = TrackerLoader.load(settings)
-stream = tracker.start_stream()
-stream.push(first_frame, GridPointSelector.with_spacing(24.0))
+tracker = TrackerLoader.load_online(settings)
+tracker.track(first_frame, GridPointSelector.with_spacing(24.0))
 for frame in camera:
-    for settled in stream.push(frame):
+    for settled in tracker.track(frame):
         print(settled.frame_index, settled.visible().coordinates)
-stream.finish()
+tracker.finish()
 ```
 
-Points added later appear in the frames settled after they join. To gather a whole stream into tracks, keep every
-frame `push` and `finish` return:
+An online tracker follows one video; `tracker.for_new_video()` gives one for another camera on the same loaded model.
+Points added later appear in the frames settled after they join. To gather a whole video into tracks, keep every
+frame `track` and `finish` return:
 
 ```python
 from point_tracker import PointTracks
 
-settled = [*stream.push(first_frame, GridPointSelector.with_spacing(24.0))]
+settled = [*tracker.track(first_frame, GridPointSelector.with_spacing(24.0))]
 for frame in camera:
-    settled.extend(stream.push(frame))
-settled.extend(stream.finish())
-tracks = PointTracks.from_frames(settled, stream.query_frame_indices)
+    settled.extend(tracker.track(frame))
+settled.extend(tracker.finish())
+tracks = PointTracks.from_frames(settled, tracker.query_frame_indices)
 ```
 
 Export once, then track with ONNX Runtime or Triton:
@@ -121,7 +122,7 @@ TrackerExporter.export(settings, directory)
 exported = dataclasses.replace(
     settings, weights=WeightsSettings(name=str(directory)), execution=RuntimeSettings(runtime=RuntimeKind.ONNX)
 )
-tracker = TrackerLoader.load(exported)
+tracker = TrackerLoader.load_offline(exported)
 
 # TensorRT with float16 kernels, its engines cached across runs
 tensorrt = OnnxRuntimeOptions(
@@ -129,13 +130,13 @@ tensorrt = OnnxRuntimeOptions(
     tensorrt=TensorRTOptions(is_fp16_enabled=True, engine_cache_directory="exports/cotracker3_online/trt"),
 )
 execution = RuntimeSettings(device=Device.CUDA, runtime=RuntimeKind.ONNX, onnx_runtime=tensorrt)
-tracker = TrackerLoader.load(dataclasses.replace(exported, execution=execution))
+tracker = TrackerLoader.load_offline(dataclasses.replace(exported, execution=execution))
 
 directory = Path("exports/cotracker3_triton")
 TrackerExporter.export(settings, directory, OnnxExportSettings(runtime=RuntimeKind.TRITON))
 # tritonserver --model-repository=exports/cotracker3_triton/model_repository
 execution = RuntimeSettings(runtime=RuntimeKind.TRITON)
-tracker = TrackerLoader.load(
+tracker = TrackerLoader.load_offline(
     dataclasses.replace(settings, weights=WeightsSettings(name=str(directory)), execution=execution)
 )
 ```
@@ -151,7 +152,7 @@ settings = PointTrackerSettings(
     weights=WeightsSettings(name="alltracker"),
     parameters={"model_size": {"width": 512, "height": 288}},
 )
-tracker = TrackerLoader.load(settings)
+tracker = TrackerLoader.load_offline(settings)
 ```
 
 Every preset names a checkpoint of `TRACKER_WEIGHTS`, a
@@ -179,14 +180,14 @@ downloader = ModelDownloader(use_policy=UsePolicy(intended_use=use))
 settings = PointTrackerSettings(
     backend=TrackerBackend.COTRACKER3, weights=WeightsSettings(name="cotracker3-scaled-offline")
 )
-TrackerLoader.load(settings, downloader)
+TrackerLoader.load_offline(settings, downloader)
 
 # A checkpoint the catalog does not declare is checked against weights.license, or as undeclared, every use
 # unspecified, which only a policy with is_unspecified_accepted=True accepts.
 settings = PointTrackerSettings(
     backend=TrackerBackend.COTRACKER3, weights=WeightsSettings(name="checkpoints/own.pth", license=License.MIT)
 )
-tracker = TrackerLoader.load(settings, downloader)
+tracker = TrackerLoader.load_offline(settings, downloader)
 print(UseAssessment.of(tracker.license, use))  # the requirements, such as attribution, the use brings into effect
 ```
 

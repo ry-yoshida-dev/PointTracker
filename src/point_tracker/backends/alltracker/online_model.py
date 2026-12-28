@@ -5,17 +5,17 @@ from image_container import ImageBatch
 from image_tools import ImageSize
 
 from ..estimate import TrackEstimate
-from ..stream_tracker import StreamTracker
+from ..online_model import OnlineTrackingModel
 from .anchor_run import AllTrackerAnchorRun
 from .checkpoint_configuration import AllTrackerCheckpointConfiguration
 from .frame_adapter import AllTrackerFrameAdapter
 from .model_runtimes import AllTrackerModelRuntimes
-from .stream_anchor_run import AllTrackerStreamAnchorRun
+from .online_anchor_run import AllTrackerOnlineAnchorRun
 
 
-class AllTrackerStreamTracker(StreamTracker):
+class AllTrackerOnlineTrackingModel(OnlineTrackingModel):
     """
-    AllTracker over a stream: the points of each query frame tracked forward from it, window by window.
+    AllTracker frame by frame: the points of each query frame tracked forward from it, window by window.
 
     Each frame is encoded once, when it arrives, and its feature map goes to every run. The points of one frame form
     a run anchored there, which settles the first ``window_frame_count`` frames from its anchor at once and then
@@ -30,7 +30,7 @@ class AllTrackerStreamTracker(StreamTracker):
         model_size: ImageSize | None,
     ) -> None:
         """
-        Open an empty stream.
+        Start a video without frames and points.
 
         Parameters
         ----------
@@ -45,11 +45,11 @@ class AllTrackerStreamTracker(StreamTracker):
         self._configuration: AllTrackerCheckpointConfiguration = configuration
         self._model_size: ImageSize | None = model_size
         self._frame_adapter: AllTrackerFrameAdapter | None = None
-        self._runs: list[AllTrackerStreamAnchorRun] = []
+        self._runs: list[AllTrackerOnlineAnchorRun] = []
         self._frame_count: int = 0
         self._settled_count: int = 0
 
-    def push(self, frame: ImageBatch, new_coordinates: Float64Array) -> TrackEstimate:
+    def track(self, frame: ImageBatch, new_coordinates: Float64Array) -> TrackEstimate:
         """
         Encode the next frame, start a run for its points and refine the windows it completes.
 
@@ -74,10 +74,10 @@ class AllTrackerStreamTracker(StreamTracker):
             run: AllTrackerAnchorRun = AllTrackerAnchorRun(
                 self._models, self._configuration, feature_map, frame_adapter.to_model(new_coordinates)
             )
-            self._runs.append(AllTrackerStreamAnchorRun(run, self._frame_count))
+            self._runs.append(AllTrackerOnlineAnchorRun(run, self._frame_count))
         self._frame_count += 1
-        for stream_run in self._runs:
-            stream_run.store(stream_run.run.push(feature_map))
+        for online_run in self._runs:
+            online_run.store(online_run.run.push(feature_map))
         return self._settled()
 
     def finish(self) -> TrackEstimate:
@@ -89,16 +89,16 @@ class AllTrackerStreamTracker(StreamTracker):
         TrackEstimate
             Every point on the remaining frames.
         """
-        for stream_run in self._runs:
-            stream_run.store(stream_run.run.finish())
+        for online_run in self._runs:
+            online_run.store(online_run.run.finish())
         return self._settled()
 
     @property
     def _point_count(self) -> int:
-        return sum(stream_run.run.point_count for stream_run in self._runs)
+        return sum(online_run.run.point_count for online_run in self._runs)
 
     def _settled(self) -> TrackEstimate:
-        until: int = min([stream_run.settled_until for stream_run in self._runs] + [self._frame_count])
+        until: int = min([online_run.settled_until for online_run in self._runs] + [self._frame_count])
         start: int = self._settled_count
         self._settled_count = max(until, start)
         frame_count: int = self._settled_count - start
@@ -108,7 +108,7 @@ class AllTrackerStreamTracker(StreamTracker):
         coordinates: list[Float64Array] = []
         scores: list[Float64Array] = []
         for frame in range(start, self._settled_count):
-            taken: list[tuple[Float64Array, Float64Array]] = [stream_run.take(frame) for stream_run in self._runs]
+            taken: list[tuple[Float64Array, Float64Array]] = [online_run.take(frame) for online_run in self._runs]
             coordinates.append(np.concatenate([values[0] for values in taken]))
             scores.append(np.concatenate([values[1] for values in taken]))
         return TrackEstimate(

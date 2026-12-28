@@ -27,8 +27,8 @@ class PointTrackerSettings:
         Visibility score from which a point counts as visible; ``None`` takes the threshold of the backend.
     execution : RuntimeSettings
         How the tracker runs, whatever the model: device, precision, frames encoded per forward pass when the whole
-        video is given (streams, and models with memory of past frames, take one frame at a time), and PyTorch, ONNX
-        Runtime or Triton.
+        video is given (online tracking, and models with memory of past frames, take one frame at a time), and PyTorch,
+        ONNX Runtime or Triton.
 
     Raises
     ------

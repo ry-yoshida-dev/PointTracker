@@ -8,27 +8,27 @@ from image_container import ImageBatch
 
 from ..queries import QueryPoints
 from .estimate import TrackEstimate
-from .stream_tracker import StreamTracker
-from .video_model import VideoTrackingModel
+from .offline_model import OfflineTrackingModel
+from .online_model import OnlineTrackingModel
 
 
 @dataclass(frozen=True, eq=False)
-class StreamReplayVideoTrackingModel(VideoTrackingModel):
+class OnlineReplayTrackingModel(OfflineTrackingModel):
     """
-    Tracks a whole video with a streaming model by feeding it the frames in order.
+    Tracks a whole video with an online model by feeding it the frames in order.
 
-    Each point joins the stream on its query frame, so the forward pass gives every frame from the query frame on.
-    For bidirectional tracking, a second stream over the reversed video gives the frames before each query frame.
+    Each point joins on its query frame, so the forward pass gives every frame from the query frame on.
+    For bidirectional tracking, a second run over the reversed video gives the frames before each query frame.
 
     Attributes
     ----------
-    open_stream : Callable[[], StreamTracker]
-        Opens the tracker of a new stream, without frames and points.
+    open_online_model : Callable[[], OnlineTrackingModel]
+        Opens the online model for a new video, without frames and points.
     default_visibility_threshold : float
         Visibility score from which a point counts as visible, as the model's authors use it.
     """
 
-    open_stream: Callable[[], StreamTracker]
+    open_online_model: Callable[[], OnlineTrackingModel]
     default_visibility_threshold: float
 
     def track(self, frames: ImageBatch, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
@@ -49,11 +49,11 @@ class StreamReplayVideoTrackingModel(VideoTrackingModel):
         TrackEstimate
             Estimate of every point on every frame; NaN before the query frame when tracking forward only.
         """
-        stream: list[ImageBatch] = [frames[index : index + 1] for index in range(len(frames))]
-        estimate: TrackEstimate = self._replay(stream, queries)
+        images: list[ImageBatch] = [frames[index : index + 1] for index in range(len(frames))]
+        estimate: TrackEstimate = self._replay(images, queries)
         if not is_bidirectional:
             return estimate
-        return estimate.with_backward(queries, partial(self._replay, stream[::-1]))
+        return estimate.with_backward(queries, partial(self._replay, images[::-1]))
 
     def _replay(self, frames: Sequence[ImageBatch], queries: QueryPoints) -> TrackEstimate:
         frame_count, point_count = len(frames), len(queries)
@@ -64,9 +64,9 @@ class StreamReplayVideoTrackingModel(VideoTrackingModel):
         ordered: QueryPoints = queries.take(order)
         bounds: Int64Array = np.searchsorted(ordered.frame_indices, np.arange(frame_count + 1)).astype(np.int64)
         start: int = int(ordered.frame_indices[0])
-        tracker: StreamTracker = self.open_stream()
+        tracker: OnlineTrackingModel = self.open_online_model()
         settled: list[TrackEstimate] = [
-            tracker.push(frames[index], ordered.coordinates[bounds[index] : bounds[index + 1]])
+            tracker.track(frames[index], ordered.coordinates[bounds[index] : bounds[index + 1]])
             for index in range(start, frame_count)
         ]
         settled.append(tracker.finish())

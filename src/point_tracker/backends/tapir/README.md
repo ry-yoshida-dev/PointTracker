@@ -15,4 +15,4 @@ resolution, e.g. `track_refiner_32x32`.
 | [checkpoint_configuration.py](./checkpoint_configuration.py) | `TapirCheckpointConfiguration`: model size and iterations of a checkpoint, saved with its exports. |
 | [model_runtimes.py](./model_runtimes.py) | `TapirModelRuntimes`: names the models of a checkpoint and calls the encoder, query sampler, initial estimator and track refiner. |
 | [feature_levels.py](./feature_levels.py) | `TapirFeatureLevels`: the resolutions frames are encoded at for a model size. |
-| [video_model.py](./video_model.py) | `TapirVideoTrackingModel`: tracks a whole video, points in batches. |
+| [offline_model.py](./offline_model.py) | `TapirOfflineTrackingModel`: tracks a whole video, points in batches. |

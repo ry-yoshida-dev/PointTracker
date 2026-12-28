@@ -6,13 +6,13 @@ from image_tools import ImageSize
 
 from ...queries import QueryPoints
 from ..estimate import TrackEstimate
-from ..video_model import VideoTrackingModel
+from ..offline_model import OfflineTrackingModel
 from .checkpoint_configuration import CoTracker3CheckpointConfiguration
 from .frame_adapter import CoTracker3FrameAdapter
 from .model_runtimes import CoTracker3ModelRuntimes
 
 
-class CoTracker3VideoTrackingModel(VideoTrackingModel):
+class CoTracker3OfflineTrackingModel(OfflineTrackingModel):
     """
     Offline CoTracker3: refines every point over the whole video in one window.
 

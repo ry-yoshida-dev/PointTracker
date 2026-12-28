@@ -5,46 +5,49 @@ Usage
 -----
 python examples/track_video.py VIDEO OUTPUT.mp4 --weights cotracker3-scaled-offline --spacing 32
 python examples/track_video.py VIDEO OUTPUT.mp4 --weights cotracker3-scaled-online \
-    --point 420,310 --point 100,80 --frame 0 --stream
+    --point 420,310 --point 100,80 --frame 0 --online
 python examples/track_video.py VIDEO OUTPUT.mp4 --backend alltracker --weights alltracker \
     --model-size 512x288
 
 Points are a grid of ``--spacing`` pixels, or the ``--point x,y`` given, drawn on ``--frame``. By default the whole
-video is loaded and the points are tracked in both directions; ``--stream`` feeds the frames one by one instead,
-adding the points when ``--frame`` arrives, for checkpoints able to stream. ``--model-size WIDTHxHEIGHT`` sets the
-size frames are resized to, for the backends that take one.
+video is loaded and the points are tracked in both directions; ``--online`` tracks frame by frame as they are read
+instead, adding the points when ``--frame`` arrives, for checkpoints able to track online.
+``--model-size WIDTHxHEIGHT`` sets the size frames are resized to, for the backends that take one.
 """
 
 import argparse
 import dataclasses
 from pathlib import Path
 
-import cv2
-import numpy as np
 from array_type import UInt8Array
 from image_container import ChannelOrder, ImageContainer, ImageContainerType
 from image_tools import ImageSize
 from inference_engine import Device, RuntimeSettings
 from model_downloader import WeightsSettings
+from video_handler import (
+    BGRFrame,
+    OpenCVVideoReader,
+    OpenCVVideoWriter,
+    VideoReadParameters,
+    VideoWriteParameters,
+)
 
 from point_tracker import (
     CoordinatesPointSelector,
     GridPointSelector,
+    OnlinePointTracker,
     PointFrame,
     PointSelector,
-    PointTracker,
     PointTrackerSettings,
     PointTracks,
     TrackerBackend,
     TrackerLoader,
-    TrackingStream,
     TrackRenderer,
 )
 
 COORDINATE_SEPARATOR: str = ","
 SIZE_SEPARATOR: str = "x"
 DESCRIPTION: str = "Track points through a video file and write a video of their tracks."
-VIDEO_CODEC: str = "mp4v"
 # Frame rate of the drawing when the video does not give one.
 DEFAULT_FPS: float = 30.0
 
@@ -68,7 +71,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--point", action="append", default=[], help="x,y of a point to track; repeatable")
     parser.add_argument("--frame", type=int, default=0, help="frame the points are drawn on")
     parser.add_argument("--max-frames", type=int, default=None, help="frames to read at most")
-    parser.add_argument("--stream", action="store_true", help="feed frames one by one")
+    parser.add_argument("--online", action="store_true", help="track frame by frame as they are read")
     parser.add_argument("--model-size", type=parse_size, default=None, help="WIDTHxHEIGHT frames are resized to")
     return parser.parse_args()
 
@@ -114,56 +117,38 @@ def build_selector(arguments: argparse.Namespace) -> PointSelector:
     return CoordinatesPointSelector.from_coordinates(coordinates)
 
 
-def read_frames(path: Path, max_frames: int | None) -> tuple[list[ImageContainerType], float]:
+def to_container(frame: BGRFrame) -> ImageContainerType:
     """
-    Read the frames of a video.
+    Tell a frame of a video reader is BGR.
 
     Parameters
     ----------
-    path : Path
-        Video file.
-    max_frames : int | None
-        Frames to read at most; None reads all.
+    frame : BGRFrame
+        Frame as OpenCV decodes it.
 
     Returns
     -------
-    tuple[list[ImageContainerType], float]
-        Frames and frame rate; ``DEFAULT_FPS`` when the video gives none.
-
-    Raises
-    ------
-    FileNotFoundError
-        If the video cannot be opened.
+    ImageContainerType
+        The frame with its channel order.
     """
-    capture: cv2.VideoCapture = cv2.VideoCapture(str(path))
-    if not capture.isOpened():
-        raise FileNotFoundError(f"cannot open {path}")
-    frames: list[ImageContainerType] = []
-    while max_frames is None or len(frames) < max_frames:
-        is_read, frame = capture.read()
-        if not is_read:
-            break
-        frames.append(ImageContainer.register(image=np.asarray(frame, dtype=np.uint8), channel_order=ChannelOrder.BGR))
-    fps: float = float(capture.get(cv2.CAP_PROP_FPS)) or DEFAULT_FPS
-    capture.release()
-    return frames, fps
+    return ImageContainer.register(image=frame, channel_order=ChannelOrder.BGR)
 
 
-def track_stream(
-    tracker: PointTracker, frames: list[ImageContainerType], selector: PointSelector, frame: int
+def track_online(
+    tracker: OnlinePointTracker, reader: OpenCVVideoReader, selector: PointSelector, frame_index: int
 ) -> PointTracks:
     """
-    Track a video as a stream and gather the settled frames into tracks.
+    Track a video while it is read and gather the settled frames into tracks.
 
     Parameters
     ----------
-    tracker : PointTracker
-        Tracker able to stream.
-    frames : list[ImageContainerType]
-        Frames of the video.
+    tracker : OnlinePointTracker
+        Tracker without frames.
+    reader : OpenCVVideoReader
+        Reader at the start of the video.
     selector : PointSelector
         Points to add.
-    frame : int
+    frame_index : int
         Frame the points are added on.
 
     Returns
@@ -171,12 +156,11 @@ def track_stream(
     PointTracks
         Tracks of the points.
     """
-    stream: TrackingStream = tracker.start_stream()
     settled: list[PointFrame] = []
-    for index, image in enumerate(frames):
-        settled.extend(stream.push(image, selector if index == frame else None))
-    settled.extend(stream.finish())
-    return PointTracks.from_frames(settled, stream.query_frame_indices)
+    for index, frame in enumerate(reader):
+        settled.extend(tracker.track(to_container(frame), selector if index == frame_index else None))
+    settled.extend(tracker.finish())
+    return PointTracks.from_frames(settled, tracker.query_frame_indices)
 
 
 def main() -> None:
@@ -184,32 +168,30 @@ def main() -> None:
     Track the video of the command line and write the drawing.
     """
     arguments: argparse.Namespace = parse_arguments()
-    frames, fps = read_frames(arguments.video, arguments.max_frames)
     size_argument: ImageSize | None = arguments.model_size
-    parameters: dict[str, object | None] = (
-        {} if size_argument is None else {"model_size": dataclasses.asdict(size_argument)}
-    )
-    tracker: PointTracker = TrackerLoader.load(
-        PointTrackerSettings(
-            backend=arguments.backend,
-            parameters=parameters,
-            weights=WeightsSettings(name=arguments.weights),
-            execution=RuntimeSettings(device=arguments.device),
-        )
+    settings: PointTrackerSettings = PointTrackerSettings(
+        backend=arguments.backend,
+        parameters={} if size_argument is None else {"model_size": dataclasses.asdict(size_argument)},
+        weights=WeightsSettings(name=arguments.weights),
+        execution=RuntimeSettings(device=arguments.device),
     )
     selector: PointSelector = build_selector(arguments)
-    tracks: PointTracks = (
-        track_stream(tracker, frames, selector, arguments.frame)
-        if arguments.stream
-        else tracker.track(frames, selector, frame_index=arguments.frame)
-    )
     renderer: TrackRenderer = TrackRenderer()
-    size: tuple[int, int] = (tracks.image_size.width, tracks.image_size.height)
-    writer: cv2.VideoWriter = cv2.VideoWriter(str(arguments.output), cv2.VideoWriter.fourcc(*VIDEO_CODEC), fps, size)
-    for index, image in enumerate(frames):
-        drawing: UInt8Array = renderer.render(image, tracks, index)
-        writer.write(ImageContainer.register(image=drawing, channel_order=ChannelOrder.RGB).to_array(ChannelOrder.BGR))
-    writer.release()
+    with OpenCVVideoReader(str(arguments.video), VideoReadParameters(stop_frame=arguments.max_frames)) as reader:
+        tracks: PointTracks = (
+            track_online(TrackerLoader.load_online(settings), reader, selector, arguments.frame)
+            if arguments.online
+            else TrackerLoader.load_offline(settings).track(
+                [to_container(frame) for frame in reader], {arguments.frame: selector}
+            )
+        )
+        reader.reset()
+        parameters: VideoWriteParameters = VideoWriteParameters(fps=reader.metadata.fps or DEFAULT_FPS)
+        with OpenCVVideoWriter(str(arguments.output), parameters) as writer:
+            for index, frame in enumerate(reader):
+                drawing: UInt8Array = renderer.render(to_container(frame), tracks, index)
+                drawn: ImageContainerType = ImageContainer.register(image=drawing, channel_order=ChannelOrder.RGB)
+                writer.write(drawn.to_array(ChannelOrder.BGR))
     print(f"{len(tracks)} points through {tracks.frame_count} frames written to {arguments.output}")
 
 

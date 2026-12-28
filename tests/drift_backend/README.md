@@ -11,4 +11,4 @@ A toy backend with one exportable model, to test loading and exporting without a
 | [loader.py](./loader.py) | `DriftLoader`: gives the exportable model and assembles the tracking model. |
 | [module.py](./module.py) | `DriftModule`: moves points at a constant velocity. |
 | [configuration.py](./configuration.py) | `DriftConfiguration`: the visibility score, saved with exports. |
-| [video_model.py](./video_model.py) | `DriftVideoTrackingModel`: tracks a whole video with it. |
+| [offline_model.py](./offline_model.py) | `DriftOfflineTrackingModel`: tracks a whole video with it. |

@@ -1,11 +1,11 @@
 from .backend import TrackerBackend
 from .estimate import TrackEstimate
-from .stream_tracker import StreamTracker
-from .video_model import VideoTrackingModel
+from .offline_model import OfflineTrackingModel
+from .online_model import OnlineTrackingModel
 
 __all__ = [
-    "StreamTracker",
+    "OnlineTrackingModel",
     "TrackEstimate",
     "TrackerBackend",
-    "VideoTrackingModel",
+    "OfflineTrackingModel",
 ]

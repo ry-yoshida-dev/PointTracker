@@ -8,11 +8,10 @@ import torch
 from array_type import UInt8Array
 from image_container import ImageBatch
 from license_kit import UNDECLARED_LICENSE
-from model_downloader import WeightsSettings
 
-from point_tracker import PointTracker, PointTrackerSettings, TrackerBackend
+from point_tracker import OfflinePointTracker, OnlinePointTracker
 
-from .drifting import DelayedDriftingStreamTracker, DriftingVideoTrackingModel
+from .drifting import DelayedDriftingOnlineTrackingModel, DriftingOfflineTrackingModel
 
 RUN_SLOW_OPTION: str = "--run-slow"
 SLOW_MARKER: str = "slow"
@@ -20,7 +19,7 @@ VIDEO_URL: str = "https://raw.githubusercontent.com/facebookresearch/co-tracker/
 FRAME_COUNT: int = 6
 FRAME_WIDTH: int = 40
 FRAME_HEIGHT: int = 30
-STREAM_DELAY: int = 2
+SETTLING_DELAY: int = 2
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -44,14 +43,17 @@ def frames() -> ImageBatch:
 
 
 @pytest.fixture
-def settings() -> PointTrackerSettings:
-    return PointTrackerSettings(backend=TrackerBackend.COTRACKER3, weights=WeightsSettings(name="unused.pth"))
+def offline_tracker() -> OfflinePointTracker:
+    model: DriftingOfflineTrackingModel = DriftingOfflineTrackingModel()
+    return OfflinePointTracker(model, UNDECLARED_LICENSE, model.default_visibility_threshold)
 
 
 @pytest.fixture
-def tracker(settings: PointTrackerSettings) -> PointTracker:
-    return PointTracker(
-        settings, DriftingVideoTrackingModel(), UNDECLARED_LICENSE, partial(DelayedDriftingStreamTracker, STREAM_DELAY)
+def online_tracker() -> OnlinePointTracker:
+    return OnlinePointTracker(
+        partial(DelayedDriftingOnlineTrackingModel, SETTLING_DELAY),
+        UNDECLARED_LICENSE,
+        DriftingOfflineTrackingModel.default_visibility_threshold,
     )
 
 

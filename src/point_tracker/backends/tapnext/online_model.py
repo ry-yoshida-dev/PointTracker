@@ -4,16 +4,16 @@ from array_type import Float64Array
 from image_container import ImageBatch
 
 from ..estimate import TrackEstimate
-from ..stream_tracker import StreamTracker
+from ..online_model import OnlineTrackingModel
 from ..tapnet_frame_adapter import TapnetFrameAdapter
 from .checkpoint_configuration import TapNextCheckpointConfiguration
 from .model_runtimes import TapNextModelRuntimes
 from .recurrent_run import TapNextRecurrentRun
 
 
-class TapNextStreamTracker(StreamTracker):
+class TapNextOnlineTrackingModel(OnlineTrackingModel):
     """
-    TAPNext over a stream: every frame settles as it arrives.
+    TAPNext frame by frame: every frame settles as it arrives.
 
     Points queried on the first frame are tracked exactly as in the authors' online model. A point added on a later
     frame joins the running recurrence with a zero state, which the authors' model cannot do: it knows every query
@@ -27,7 +27,7 @@ class TapNextStreamTracker(StreamTracker):
         is_certainty_weighted: bool,
     ) -> None:
         """
-        Open an empty stream.
+        Start a video without frames and points.
 
         Parameters
         ----------
@@ -42,7 +42,7 @@ class TapNextStreamTracker(StreamTracker):
         self._run: TapNextRecurrentRun = TapNextRecurrentRun(models, configuration, is_certainty_weighted)
         self._frame_adapter: TapnetFrameAdapter | None = None
 
-    def push(self, frame: ImageBatch, new_coordinates: Float64Array) -> TrackEstimate:
+    def track(self, frame: ImageBatch, new_coordinates: Float64Array) -> TrackEstimate:
         """
         Add the points queried on the next frame and track every point on it.
 
@@ -79,7 +79,7 @@ class TapNextStreamTracker(StreamTracker):
 
     def finish(self) -> TrackEstimate:
         """
-        End the stream; every frame has settled already.
+        End the video; every frame has settled already.
 
         Returns
         -------

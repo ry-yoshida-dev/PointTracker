@@ -7,16 +7,16 @@ from image_container import ImageBatch
 
 from ..estimate import TrackEstimate
 from ..frame_window import FrameWindow
-from ..stream_tracker import StreamTracker
+from ..online_model import OnlineTrackingModel
 from .checkpoint_configuration import CoTracker3CheckpointConfiguration
 from .frame_adapter import CoTracker3FrameAdapter
 from .model_runtimes import CoTracker3ModelRuntimes
 from .window_tracks import CoTracker3WindowTracks
 
 
-class CoTracker3StreamTracker(StreamTracker):
+class CoTracker3OnlineTrackingModel(OnlineTrackingModel):
     """
-    Online CoTracker3 over a stream: windows of ``window_frame_count`` frames sliding by half a window.
+    Online CoTracker3 frame by frame: windows of ``window_frame_count`` frames sliding by half a window.
 
     A window is refined once its last frame arrives, which settles its first half; ``finish`` refines the last
     windows on frames padded by repeating the last one and settles the rest. Each frame is encoded once, when it
@@ -34,7 +34,7 @@ class CoTracker3StreamTracker(StreamTracker):
         self, models: CoTracker3ModelRuntimes, configuration: CoTracker3CheckpointConfiguration, support_grid_size: int
     ) -> None:
         """
-        Open an empty stream.
+        Start a video without frames and points.
 
         Parameters
         ----------
@@ -59,7 +59,7 @@ class CoTracker3StreamTracker(StreamTracker):
         self._previous: CoTracker3WindowTracks | None = None
         self._settled_count: int = 0
 
-    def push(self, frame: ImageBatch, new_coordinates: Float64Array) -> TrackEstimate:
+    def track(self, frame: ImageBatch, new_coordinates: Float64Array) -> TrackEstimate:
         """
         Encode the next frame, add its points and refine the windows it completes.
 
@@ -97,7 +97,7 @@ class CoTracker3StreamTracker(StreamTracker):
         Returns
         -------
         TrackEstimate
-            Every point on the remaining frames; a stream shorter than a window is refined in one padded window.
+            Every point on the remaining frames; a video shorter than a window is refined in one padded window.
         """
         frame_adapter: CoTracker3FrameAdapter | None = self._frame_adapter
         if frame_adapter is None:

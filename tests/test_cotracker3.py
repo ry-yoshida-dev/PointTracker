@@ -7,20 +7,21 @@ import pytest
 import torch
 from array_type import Float64Array
 from image_container import ImageBatch
+from license_kit import License
 from PIL import Image
 
 from point_tracker import (
     CoordinatesPointSelector,
+    OnlinePointTracker,
+    OnlineTrackingModel,
     PointFrame,
-    StreamTracker,
     TrackEstimate,
-    TrackingStream,
 )
 from point_tracker.backends.cotracker3.checkpoint_configuration import CoTracker3CheckpointConfiguration
 from point_tracker.backends.cotracker3.model_runtimes import CoTracker3ModelRuntimes
-from point_tracker.backends.cotracker3.stream_tracker import CoTracker3StreamTracker
-from point_tracker.backends.cotracker3.video_model import CoTracker3VideoTrackingModel
-from point_tracker.backends.stream_replay import StreamReplayVideoTrackingModel
+from point_tracker.backends.cotracker3.offline_model import CoTracker3OfflineTrackingModel
+from point_tracker.backends.cotracker3.online_model import CoTracker3OnlineTrackingModel
+from point_tracker.backends.online_replay import OnlineReplayTrackingModel
 from point_tracker.queries import QueryPoints
 
 from .function_model import FunctionModel
@@ -73,8 +74,14 @@ def configuration(window: int) -> CoTracker3CheckpointConfiguration:
     )
 
 
-def open_stream(models: StubModels) -> StreamTracker:
-    return CoTracker3StreamTracker(models.runtimes, configuration(4), support_grid_size=0)
+def open_online_model(models: StubModels) -> OnlineTrackingModel:
+    return CoTracker3OnlineTrackingModel(models.runtimes, configuration(4), support_grid_size=0)
+
+
+def online_tracker(models: StubModels) -> OnlinePointTracker:
+    return OnlinePointTracker(
+        partial(open_online_model, models), License.CC_BY_NC_4_0, CoTracker3OnlineTrackingModel.VISIBILITY_THRESHOLD
+    )
 
 
 def frames_of(count: int) -> ImageBatch:
@@ -83,7 +90,7 @@ def frames_of(count: int) -> ImageBatch:
 
 def test_offline_keeps_query_positions_and_drops_the_support_grid() -> None:
     models: StubModels = StubModels()
-    model: CoTracker3VideoTrackingModel = CoTracker3VideoTrackingModel(
+    model: CoTracker3OfflineTrackingModel = CoTracker3OfflineTrackingModel(
         models.runtimes, configuration(60), support_grid_size=2, frame_batch_size=2
     )
     session_frames: ImageBatch = frames_of(5)
@@ -98,16 +105,16 @@ def test_offline_keeps_query_positions_and_drops_the_support_grid() -> None:
 
 
 @pytest.mark.parametrize("frame_count", [1, 2, 3, 8, 11])
-def test_stream_settles_every_frame_once(frame_count: int) -> None:
+def test_online_settles_every_frame_once(frame_count: int) -> None:
     models: StubModels = StubModels()
-    stream: TrackingStream = TrackingStream(open_stream(models), CoTracker3StreamTracker.VISIBILITY_THRESHOLD)
+    tracker: OnlinePointTracker = online_tracker(models)
     frames: list[PointFrame] = []
     for index in range(frame_count):
         selector: CoordinatesPointSelector | None = (
             CoordinatesPointSelector.from_coordinates([(4.0, 4.0)]) if index in (0, 5) else None
         )
-        frames.extend(stream.push(Image.new("RGB", (MODEL_WIDTH, MODEL_HEIGHT)), selector))
-    frames.extend(stream.finish())
+        frames.extend(tracker.track(Image.new("RGB", (MODEL_WIDTH, MODEL_HEIGHT)), selector))
+    frames.extend(tracker.finish())
     settled: list[int] = [frame.frame_index for frame in frames]
     assert settled == list(range(frame_count))
     assert len(models.encoder.calls) == frame_count
@@ -118,44 +125,44 @@ def test_stream_settles_every_frame_once(frame_count: int) -> None:
 
 
 def test_replay_fills_every_frame() -> None:
-    model: StreamReplayVideoTrackingModel = StreamReplayVideoTrackingModel(partial(open_stream, StubModels()), 0.6)
+    model: OnlineReplayTrackingModel = OnlineReplayTrackingModel(partial(open_online_model, StubModels()), 0.6)
     queries: QueryPoints = QueryPoints(frame_indices=np.array([2]), coordinates=np.array([[3.0, 3.0]]))
     estimate: TrackEstimate = model.track(frames_of(9), queries, is_bidirectional=True)
     assert not bool(np.isnan(estimate.coordinates).any())
 
 
-def stream_x(models: StubModels, query_frame: int, frame_count: int) -> list[float]:
-    stream: TrackingStream = TrackingStream(open_stream(models), CoTracker3StreamTracker.VISIBILITY_THRESHOLD)
+def online_x(models: StubModels, query_frame: int, frame_count: int) -> list[float]:
+    tracker: OnlinePointTracker = online_tracker(models)
     frames: list[PointFrame] = []
     for index in range(frame_count):
         selector: CoordinatesPointSelector | None = (
             CoordinatesPointSelector.from_coordinates([(4.0, 4.0)]) if index == query_frame else None
         )
-        frames.extend(stream.push(Image.new("RGB", (MODEL_WIDTH, MODEL_HEIGHT)), selector))
-    frames.extend(stream.finish())
+        frames.extend(tracker.track(Image.new("RGB", (MODEL_WIDTH, MODEL_HEIGHT)), selector))
+    frames.extend(tracker.finish())
     return [float(frame.coordinates[0, 0]) if len(frame) else float("nan") for frame in frames]
 
 
-def test_stream_windows_start_from_the_positions_the_previous_window_refined() -> None:
+def test_online_windows_start_from_the_positions_the_previous_window_refined() -> None:
     # Windows of 4 frames slide by 2; each refinement adds one pixel to the positions it starts from.
-    x: list[float] = stream_x(StubModels(), query_frame=0, frame_count=8)
+    x: list[float] = online_x(StubModels(), query_frame=0, frame_count=8)
 
     np.testing.assert_allclose(x, [5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0, 7.0], atol=1e-5)
 
 
-def test_stream_point_joins_after_a_window_without_points() -> None:
-    x: list[float] = stream_x(StubModels(), query_frame=4, frame_count=8)
+def test_online_point_joins_after_a_window_without_points() -> None:
+    x: list[float] = online_x(StubModels(), query_frame=4, frame_count=8)
 
     assert all(np.isnan(x[:4]))
     np.testing.assert_allclose(x[4:], [6.0, 6.0, 6.0, 6.0], atol=1e-5)
 
 
-def test_stream_samples_the_support_of_each_point_once() -> None:
+def test_online_samples_the_support_of_each_point_once() -> None:
     models: StubModels = StubModels()
-    tracker: StreamTracker = open_stream(models)
+    tracker: OnlineTrackingModel = open_online_model(models)
     frame: ImageBatch = frames_of(1)
     for index in range(10):
-        tracker.push(frame, np.array([[4.0, 4.0]]) if index in (0, 5) else np.zeros((0, 2)))
+        tracker.track(frame, np.array([[4.0, 4.0]]) if index in (0, 5) else np.zeros((0, 2)))
     tracker.finish()
 
     # The second point, queried on frame 5, joins the window of frames 2-5 as its frame 3.

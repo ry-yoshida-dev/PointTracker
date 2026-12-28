@@ -3,15 +3,15 @@ from array_type import BoolArray, Float64Array, Int64Array
 from image_container import ImageBatch
 
 from point_tracker import (
-    StreamTracker,
+    OnlineTrackingModel,
     TrackEstimate,
 )
 
 from .motion import DRIFT, SCORE
 
 
-class DelayedDriftingStreamTracker(StreamTracker):
-    """Stream tracker that settles each frame only after ``delay`` later frames."""
+class DelayedDriftingOnlineTrackingModel(OnlineTrackingModel):
+    """Online model that settles each frame only after ``delay`` later frames."""
 
     def __init__(self, delay: int) -> None:
         self._delay: int = delay
@@ -20,7 +20,7 @@ class DelayedDriftingStreamTracker(StreamTracker):
         self._frame_count: int = 0
         self._settled_count: int = 0
 
-    def push(self, frame: ImageBatch, new_coordinates: Float64Array) -> TrackEstimate:
+    def track(self, frame: ImageBatch, new_coordinates: Float64Array) -> TrackEstimate:
         self._query_frames.extend([self._frame_count] * len(new_coordinates))
         self._query_coordinates.extend(new_coordinates)
         self._frame_count += 1

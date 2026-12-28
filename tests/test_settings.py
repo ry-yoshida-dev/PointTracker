@@ -96,3 +96,10 @@ def test_new_tapnext_queries_start_from_zero_states_of_the_running_type() -> Non
     assert joined.query_recurrent_state.shape == (3, 2, 4) and joined.query_convolution_state.shape == (3, 2, 3, 4)
     assert joined.query_recurrent_state.dtype is torch.float16
     assert bool((joined.query_recurrent_state[0] == 1.0).all()) and not bool(joined.query_recurrent_state[1:].any())
+
+
+def test_only_tapir_cannot_track_online() -> None:
+    offline: list[TrackerBackend] = [
+        backend for backend in TrackerBackend if not backend.loader({}, RuntimeSettings()).IS_ONLINE_SUPPORTED
+    ]
+    assert offline == [TrackerBackend.TAPIR]

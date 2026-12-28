@@ -8,13 +8,13 @@ from image_tools import ImageSize
 from inference_engine import ModelRuntime, OnnxModelSource
 
 from ..loader import BackendLoader
-from ..stream_replay import StreamReplayVideoTrackingModel
-from ..stream_tracker import StreamTracker
+from ..offline_model import OfflineTrackingModel
+from ..online_model import OnlineTrackingModel
+from ..online_replay import OnlineReplayTrackingModel
 from ..tapir_parameters import TapirParameters
-from ..video_model import VideoTrackingModel
 from .checkpoint_configuration import CausalTapirCheckpointConfiguration
 from .model_runtimes import CausalTapirModelRuntimes
-from .stream_tracker import CausalTapirStreamTracker
+from .online_model import CausalTapirOnlineTrackingModel
 
 if TYPE_CHECKING:
     from tapnet.graphs.tapir import CausalTapirGraphs
@@ -24,7 +24,7 @@ class CausalTapirBackendLoader(BackendLoader[TapirParameters, CausalTapirCheckpo
     """
     Loads the causal BootsTAPIR checkpoint with ``tapnet.graphs`` of the ``tapnet`` package.
 
-    It streams, and tracks whole videos by replaying them.
+    It tracks online, and whole videos by replaying them.
     """
 
     PARAMETERS: type[TapirParameters] = TapirParameters
@@ -77,9 +77,9 @@ class CausalTapirBackendLoader(BackendLoader[TapirParameters, CausalTapirCheckpo
         self,
         configuration: CausalTapirCheckpointConfiguration,
         runtimes: Mapping[str, ModelRuntime],
-    ) -> tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]:
+    ) -> tuple[OfflineTrackingModel, Callable[[], OnlineTrackingModel] | None]:
         """
-        Build the streams and their replay over videos.
+        Build the online model and the replay of it over videos.
 
         Parameters
         ----------
@@ -90,8 +90,8 @@ class CausalTapirBackendLoader(BackendLoader[TapirParameters, CausalTapirCheckpo
 
         Returns
         -------
-        tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]
-            The replay of streams and what opens one.
+        tuple[OfflineTrackingModel, Callable[[], OnlineTrackingModel] | None]
+            The replay of the online model and what opens one.
 
         Raises
         ------
@@ -100,15 +100,15 @@ class CausalTapirBackendLoader(BackendLoader[TapirParameters, CausalTapirCheckpo
         """
         self._require_exported_model_size(self._parameters.model_size.size, configuration.model_size)
         self._require_exported_iteration_count(self._parameters.iteration_count, configuration.iteration_count)
-        open_stream: Callable[[], StreamTracker] = partial(
-            CausalTapirStreamTracker,
+        open_online_model: Callable[[], OnlineTrackingModel] = partial(
+            CausalTapirOnlineTrackingModel,
             CausalTapirModelRuntimes(runtimes),
             configuration,
             self._parameters.point_batch_size,
         )
         return (
-            StreamReplayVideoTrackingModel(open_stream, CausalTapirStreamTracker.VISIBILITY_THRESHOLD),
-            open_stream,
+            OnlineReplayTrackingModel(open_online_model, CausalTapirOnlineTrackingModel.VISIBILITY_THRESHOLD),
+            open_online_model,
         )
 
     def _sources(self, graphs: "CausalTapirGraphs", size: ImageSize) -> dict[str, OnnxModelSource]:

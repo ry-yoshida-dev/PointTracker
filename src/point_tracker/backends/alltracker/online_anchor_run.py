@@ -8,20 +8,20 @@ from .anchor_run import AllTrackerAnchorRun
 
 
 @dataclass(eq=False)
-class AllTrackerStreamAnchorRun:
+class AllTrackerOnlineAnchorRun:
     """
-    An anchor run of a stream, with its place in the stream and the estimates waiting for other runs.
+    An anchor run of an online model, with its place in the video and the estimates waiting for other runs.
 
     Attributes
     ----------
     run : AllTrackerAnchorRun
         The run.
     anchor_frame : int
-        Stream index of the run's anchor frame.
+        Index of the run's anchor frame.
     coordinates : dict[int, Float64Array]
-        Settled ``(x, y)`` padded model coordinates of the run's points, shape (M, 2), by stream frame.
+        Settled ``(x, y)`` padded model coordinates of the run's points, shape (M, 2), by frame.
     scores : dict[int, Float64Array]
-        Settled visibility scores of the run's points, shape (M,), by stream frame.
+        Settled visibility scores of the run's points, shape (M,), by frame.
     """
 
     run: AllTrackerAnchorRun
@@ -32,7 +32,7 @@ class AllTrackerStreamAnchorRun:
     @property
     def settled_until(self) -> int:
         """
-        Stream index after the last frame the run has settled.
+        Index after the last frame the run has settled.
 
         Returns
         -------
@@ -62,7 +62,7 @@ class AllTrackerStreamAnchorRun:
         Parameters
         ----------
         frame : int
-            Stream frame.
+            Frame index.
 
         Returns
         -------

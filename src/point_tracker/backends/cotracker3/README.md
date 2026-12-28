@@ -4,8 +4,8 @@
 
 CoTracker3 ([facebookresearch/co-tracker](https://github.com/facebookresearch/co-tracker), CC BY-NC 4.0) through the
 modules of the [co-tracker fork](https://github.com/ry-yoshida-dev/co-tracker). The offline checkpoint refines the
-whole video in one window; the online checkpoint slides windows over a stream, so each frame settles about half a
-window late, and offline tracking replays the stream.
+whole video in one window; the online checkpoint slides windows over the frames, so each frame settles about half a
+window late, and offline tracking replays the frames.
 
 ## Components
 
@@ -18,5 +18,5 @@ window late, and offline tracking replays the stream.
 | [model_runtimes.py](./model_runtimes.py) | `CoTracker3ModelRuntimes`: names the models of a checkpoint and calls the frame encoder, track feature sampler and window refiner. |
 | [frame_adapter.py](./frame_adapter.py) | `CoTracker3FrameAdapter`: resizes frames as CoTracker3 takes them. |
 | [window_tracks.py](./window_tracks.py) | `CoTracker3WindowTracks`: refined tracks and logits of one sliding window. |
-| [video_model.py](./video_model.py) | `CoTracker3VideoTrackingModel`: the offline checkpoint over a whole video. |
-| [stream_tracker.py](./stream_tracker.py) | `CoTracker3StreamTracker`: one stream, with windows sliding over its frames. |
+| [offline_model.py](./offline_model.py) | `CoTracker3OfflineTrackingModel`: the offline checkpoint over a whole video. |
+| [online_model.py](./online_model.py) | `CoTracker3OnlineTrackingModel`: one video frame by frame, with windows sliding over its frames. |

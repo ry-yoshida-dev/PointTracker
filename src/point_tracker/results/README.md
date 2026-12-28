@@ -3,7 +3,7 @@
 ## Overview
 
 Results of tracking: positions, visibility scores and visibility of points, by video, frame or point. Untracked
-positions (before the query frame when tracking forward only, or before a point joined a stream) are NaN.
+positions (before the query frame when tracking forward only, or before a point joined online) are NaN.
 
 ## Components
 

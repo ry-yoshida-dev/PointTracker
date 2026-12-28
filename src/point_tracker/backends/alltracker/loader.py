@@ -8,13 +8,13 @@ from image_tools import ImageSize
 from inference_engine import ModelRuntime, OnnxModelSource
 
 from ..loader import BackendLoader
-from ..stream_tracker import StreamTracker
-from ..video_model import VideoTrackingModel
+from ..offline_model import OfflineTrackingModel
+from ..online_model import OnlineTrackingModel
 from .checkpoint_configuration import AllTrackerCheckpointConfiguration
 from .model_runtimes import AllTrackerModelRuntimes
+from .offline_model import AllTrackerOfflineTrackingModel
+from .online_model import AllTrackerOnlineTrackingModel
 from .parameters import AllTrackerParameters
-from .stream_tracker import AllTrackerStreamTracker
-from .video_model import AllTrackerVideoTrackingModel
 
 if TYPE_CHECKING:
     from alltracker.graphs import AllTrackerGraphs
@@ -24,7 +24,7 @@ class AllTrackerBackendLoader(BackendLoader[AllTrackerParameters, AllTrackerChec
     """
     Loads AllTracker checkpoints with ``alltracker.graphs`` of the ``alltracker`` package.
 
-    They track whole videos and streams. The models are exported with dynamic frame sizes, so one
+    They track offline and online. The models are exported with dynamic frame sizes, so one
     export serves every ``model_size``.
     """
 
@@ -72,9 +72,9 @@ class AllTrackerBackendLoader(BackendLoader[AllTrackerParameters, AllTrackerChec
         self,
         configuration: AllTrackerCheckpointConfiguration,
         runtimes: Mapping[str, ModelRuntime],
-    ) -> tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]:
+    ) -> tuple[OfflineTrackingModel, Callable[[], OnlineTrackingModel] | None]:
         """
-        Build the offline model and the streams.
+        Build the offline and online models.
 
         Parameters
         ----------
@@ -85,8 +85,8 @@ class AllTrackerBackendLoader(BackendLoader[AllTrackerParameters, AllTrackerChec
 
         Returns
         -------
-        tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]
-            The offline model and what opens a stream.
+        tuple[OfflineTrackingModel, Callable[[], OnlineTrackingModel] | None]
+            The offline model and what opens an online one.
 
         Raises
         ------
@@ -97,8 +97,8 @@ class AllTrackerBackendLoader(BackendLoader[AllTrackerParameters, AllTrackerChec
         models: AllTrackerModelRuntimes = AllTrackerModelRuntimes(runtimes)
         model_size: ImageSize | None = self._parameters.model_size.size
         return (
-            AllTrackerVideoTrackingModel(models, configuration, model_size, self._execution.batch_size),
-            partial(AllTrackerStreamTracker, models, configuration, model_size),
+            AllTrackerOfflineTrackingModel(models, configuration, model_size, self._execution.batch_size),
+            partial(AllTrackerOnlineTrackingModel, models, configuration, model_size),
         )
 
     def _sources(self, graphs: "AllTrackerGraphs") -> dict[str, OnnxModelSource]:

@@ -7,8 +7,8 @@ from PIL import Image
 
 from point_tracker import (
     CoordinatesPointSelector,
+    OfflinePointTracker,
     PointFrame,
-    PointTracker,
     PointTracks,
     QueryPoints,
     TrackEstimate,
@@ -18,12 +18,12 @@ from point_tracker import (
 from .conftest import FRAME_HEIGHT, FRAME_WIDTH
 
 
-def tracks_of(tracker: PointTracker, frames: ImageBatch) -> PointTracks:
-    return tracker.track(frames, CoordinatesPointSelector.from_coordinates([(5.0, 5.0), (8.0, 20.0)]), frame_index=1)
+def tracks_of(offline_tracker: OfflinePointTracker, frames: ImageBatch) -> PointTracks:
+    return offline_tracker.track(frames, {1: CoordinatesPointSelector.from_coordinates([(5.0, 5.0), (8.0, 20.0)])})
 
 
-def test_select_and_frames(tracker: PointTracker, frames: ImageBatch) -> None:
-    tracks: PointTracks = tracks_of(tracker, frames)
+def test_select_and_frames(offline_tracker: OfflinePointTracker, frames: ImageBatch) -> None:
+    tracks: PointTracks = tracks_of(offline_tracker, frames)
     selected: PointTracks = tracks.select(np.array([1]))
     np.testing.assert_array_equal(selected.point_ids, [1])
     assert len(list(tracks)) == len(frames)
@@ -34,8 +34,8 @@ def test_select_and_frames(tracker: PointTracker, frames: ImageBatch) -> None:
         tracks.frame(len(frames))
 
 
-def test_points_conversion(tracker: PointTracker, frames: ImageBatch) -> None:
-    tracks: PointTracks = tracks_of(tracker, frames)
+def test_points_conversion(offline_tracker: OfflinePointTracker, frames: ImageBatch) -> None:
+    tracks: PointTracks = tracks_of(offline_tracker, frames)
     np.testing.assert_allclose(tracks.frame(1).to_points().value, [[5.0, 5.0], [8.0, 20.0]])
     assert len(tracks.trajectory(0).to_points()) == len(frames)
 
@@ -52,8 +52,8 @@ def test_visible_point_needs_coordinates(frames: ImageBatch) -> None:
         )
 
 
-def test_renderer_draws_visible_points(tracker: PointTracker, frames: ImageBatch) -> None:
-    tracks: PointTracks = tracks_of(tracker, frames)
+def test_renderer_draws_visible_points(offline_tracker: OfflinePointTracker, frames: ImageBatch) -> None:
+    tracks: PointTracks = tracks_of(offline_tracker, frames)
     blank: Image.Image = Image.new("RGB", (FRAME_WIDTH, FRAME_HEIGHT))
     drawing: UInt8Array = TrackRenderer(trail_length=3).render(blank, tracks, 3)
     assert drawing.any()
@@ -115,8 +115,8 @@ def test_with_backward_fills_frames_before_each_query_frame() -> None:
     assert forward.with_backward(first, track_reversed) is forward and len(reversed_queries) == 1
 
 
-def test_select_rejects_repeated_points(tracker: PointTracker, frames: ImageBatch) -> None:
-    tracks: PointTracks = tracks_of(tracker, frames)
+def test_select_rejects_repeated_points(offline_tracker: OfflinePointTracker, frames: ImageBatch) -> None:
+    tracks: PointTracks = tracks_of(offline_tracker, frames)
 
     np.testing.assert_array_equal(tracks.select(np.array([1, 0])).point_ids, [1, 0])
     with pytest.raises(ValueError):

@@ -16,14 +16,12 @@ from model_downloader import ModelDownloader, WeightsSettings
 
 from point_tracker import (
     CoordinatesPointSelector,
+    OnlinePointTracker,
     PointFrame,
-    PointTracker,
     PointTrackerSettings,
     PointTracks,
     TrackerBackend,
     TrackerLoader,
-    TrackingSession,
-    TrackingStream,
 )
 from point_tracker.loading import CheckpointResolver
 
@@ -86,13 +84,11 @@ def limited_threads() -> None:
     torch.set_num_threads(4)
 
 
-def load_tracker() -> PointTracker:
-    return TrackerLoader.load(
-        PointTrackerSettings(
-            backend=TrackerBackend.ALLTRACKER,
-            weights=WeightsSettings(name=str(checkpoint_path())),
-            parameters={"model_size": {"width": FRAME_SIZE[0], "height": FRAME_SIZE[1]}},
-        )
+def settings() -> PointTrackerSettings:
+    return PointTrackerSettings(
+        backend=TrackerBackend.ALLTRACKER,
+        weights=WeightsSettings(name=str(checkpoint_path())),
+        parameters={"model_size": {"width": FRAME_SIZE[0], "height": FRAME_SIZE[1]}},
     )
 
 
@@ -101,10 +97,11 @@ def test_offline_matches_the_authors_demo(video_path: Path) -> None:
     expected_first, first_scores = upstream_tracks(video, 0, POINTS)
     expected_late, late_scores = upstream_tracks(video, LATE_FRAME, LATE_POINTS)
 
-    session: TrackingSession = load_tracker().start_session(video)
-    session.add_points(0, CoordinatesPointSelector.from_coordinates(POINTS))
-    session.add_points(LATE_FRAME, CoordinatesPointSelector.from_coordinates(LATE_POINTS))
-    tracks: PointTracks = session.track()
+    selectors: dict[int, CoordinatesPointSelector] = {
+        0: CoordinatesPointSelector.from_coordinates(POINTS),
+        LATE_FRAME: CoordinatesPointSelector.from_coordinates(LATE_POINTS),
+    }
+    tracks: PointTracks = TrackerLoader.load_offline(settings()).track(video, selectors)
 
     np.testing.assert_allclose(
         tracks.coordinates, np.concatenate([expected_first, expected_late], axis=1), atol=TOLERANCE_PIXELS
@@ -114,14 +111,14 @@ def test_offline_matches_the_authors_demo(video_path: Path) -> None:
     )
 
 
-def test_stream_matches_the_authors_demo(video_path: Path) -> None:
+def test_online_matches_the_authors_demo(video_path: Path) -> None:
     video: ImageBatch = sample_video(video_path, FRAME_SIZE, FRAME_COUNT)
     expected, _ = upstream_tracks(video, 0, POINTS)
 
-    stream: TrackingStream = load_tracker().start_stream()
-    settled: list[PointFrame] = list(stream.push(video[0], CoordinatesPointSelector.from_coordinates(POINTS)))
+    tracker: OnlinePointTracker = TrackerLoader.load_online(settings())
+    settled: list[PointFrame] = list(tracker.track(video[0], CoordinatesPointSelector.from_coordinates(POINTS)))
     for index in range(1, len(video)):
-        settled.extend(stream.push(video[index]))
-    settled.extend(stream.finish())
+        settled.extend(tracker.track(video[index]))
+    settled.extend(tracker.finish())
 
     np.testing.assert_allclose(np.stack([frame.coordinates for frame in settled]), expected, atol=TOLERANCE_PIXELS)

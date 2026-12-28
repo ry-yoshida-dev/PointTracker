@@ -8,7 +8,7 @@ from image_tools import ImageSize
 
 from ...queries import QueryPoints
 from ..estimate import TrackEstimate
-from ..video_model import VideoTrackingModel
+from ..offline_model import OfflineTrackingModel
 from .anchor_run import AllTrackerAnchorRun
 from .checkpoint_configuration import AllTrackerCheckpointConfiguration
 from .frame_adapter import AllTrackerFrameAdapter
@@ -16,7 +16,7 @@ from .model_runtimes import AllTrackerModelRuntimes
 
 
 @dataclass(frozen=True, eq=False)
-class AllTrackerVideoTrackingModel(VideoTrackingModel):
+class AllTrackerOfflineTrackingModel(OfflineTrackingModel):
     """
     AllTracker over a whole video, as the authors' demo tracks the pixels of a query frame.
 

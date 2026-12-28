@@ -1,11 +1,13 @@
 """
-Points followed through videos and live streams by CoTracker3, TAPIR, TAPNext and AllTracker, behind one interface.
+Points followed through videos and live cameras by CoTracker3, TAPIR, TAPNext and AllTracker, behind one interface.
 """
 
-from .backends import StreamTracker, TrackerBackend, TrackEstimate, VideoTrackingModel
+from .backends import OfflineTrackingModel, OnlineTrackingModel, TrackerBackend, TrackEstimate
 from .backends.weights import TRACKER_WEIGHTS
 from .export import TrackerExporter
 from .loader import TrackerLoader
+from .offline_tracker import OfflinePointTracker
+from .online_tracker import OnlinePointTracker
 from .queries import (
     CoordinatesPointSelector,
     DensePointSelector,
@@ -16,10 +18,7 @@ from .queries import (
     QueryPoints,
 )
 from .results import PointFrame, PointTracks, PointTrajectory
-from .session import TrackingSession
 from .settings import PointTrackerSettings
-from .stream import TrackingStream
-from .tracker import PointTracker
 from .visualization import TrackRenderer
 
 __all__ = [
@@ -29,20 +28,19 @@ __all__ = [
     "GridLayout",
     "GridPointSelector",
     "MaskPointSelector",
+    "OfflinePointTracker",
+    "OnlinePointTracker",
     "PointFrame",
     "PointSelector",
-    "PointTracker",
     "PointTrackerSettings",
     "PointTracks",
     "PointTrajectory",
     "QueryPoints",
-    "StreamTracker",
+    "OnlineTrackingModel",
     "TrackEstimate",
     "TrackRenderer",
     "TrackerBackend",
     "TrackerExporter",
     "TrackerLoader",
-    "TrackingSession",
-    "TrackingStream",
-    "VideoTrackingModel",
+    "OfflineTrackingModel",
 ]

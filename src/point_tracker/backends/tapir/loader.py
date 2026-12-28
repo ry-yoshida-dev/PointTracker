@@ -7,13 +7,13 @@ from image_tools import ImageSize
 from inference_engine import ModelRuntime, OnnxModelSource
 
 from ..loader import BackendLoader
-from ..stream_tracker import StreamTracker
+from ..offline_model import OfflineTrackingModel
+from ..online_model import OnlineTrackingModel
 from ..tapir_parameters import TapirParameters
-from ..video_model import VideoTrackingModel
 from .checkpoint_configuration import TapirCheckpointConfiguration
 from .feature_levels import TapirFeatureLevels
 from .model_runtimes import TapirModelRuntimes
-from .video_model import TapirVideoTrackingModel
+from .offline_model import TapirOfflineTrackingModel
 
 if TYPE_CHECKING:
     from tapnet.graphs.tapir import TapirGraphs
@@ -26,6 +26,7 @@ class TapirBackendLoader(BackendLoader[TapirParameters, TapirCheckpointConfigura
 
     PARAMETERS: type[TapirParameters] = TapirParameters
     CONFIGURATION: type[TapirCheckpointConfiguration] = TapirCheckpointConfiguration
+    IS_ONLINE_SUPPORTED: ClassVar[bool] = False
     EXAMPLE_FRAME_COUNT: ClassVar[int] = 3
 
     def read_checkpoint(self, checkpoint: Path) -> tuple[TapirCheckpointConfiguration, dict[str, OnnxModelSource]]:
@@ -64,7 +65,7 @@ class TapirBackendLoader(BackendLoader[TapirParameters, TapirCheckpointConfigura
 
     def assemble(
         self, configuration: TapirCheckpointConfiguration, runtimes: Mapping[str, ModelRuntime]
-    ) -> tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]:
+    ) -> tuple[OfflineTrackingModel, Callable[[], OnlineTrackingModel] | None]:
         """
         Build the offline model.
 
@@ -77,7 +78,7 @@ class TapirBackendLoader(BackendLoader[TapirParameters, TapirCheckpointConfigura
 
         Returns
         -------
-        tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]
+        tuple[OfflineTrackingModel, Callable[[], OnlineTrackingModel] | None]
             The offline model alone.
 
         Raises
@@ -87,14 +88,14 @@ class TapirBackendLoader(BackendLoader[TapirParameters, TapirCheckpointConfigura
         """
         self._require_exported_model_size(self._parameters.model_size.size, configuration.model_size)
         self._require_exported_iteration_count(self._parameters.iteration_count, configuration.iteration_count)
-        video_model: TapirVideoTrackingModel = TapirVideoTrackingModel(
+        offline_model: TapirOfflineTrackingModel = TapirOfflineTrackingModel(
             TapirModelRuntimes(runtimes),
             configuration.model_size,
             self.levels(configuration),
             self._execution.batch_size,
             self._parameters.point_batch_size,
         )
-        return video_model, None
+        return offline_model, None
 
     @staticmethod
     def levels(configuration: TapirCheckpointConfiguration) -> TapirFeatureLevels:

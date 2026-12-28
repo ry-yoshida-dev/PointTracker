@@ -4,13 +4,13 @@ from image_container import ImageBatch
 from inference_engine import Array, ModelRuntime
 
 from point_tracker import (
+    OfflineTrackingModel,
     TrackEstimate,
-    VideoTrackingModel,
 )
 from point_tracker.queries import QueryPoints
 
 
-class DriftVideoTrackingModel(VideoTrackingModel):
+class DriftOfflineTrackingModel(OfflineTrackingModel):
     default_visibility_threshold: float = 0.5
 
     def __init__(self, model: ModelRuntime, score: float) -> None:

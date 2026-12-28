@@ -6,9 +6,9 @@ from ..queries import QueryPoints
 from .estimate import TrackEstimate
 
 
-class VideoTrackingModel(ABC):
+class OfflineTrackingModel(ABC):
     """
-    Tracks points through a whole video at once: the contract every backend fulfils for offline sessions.
+    Tracks points through a whole video at once: the contract every backend fulfils for offline tracking.
 
     Attributes
     ----------

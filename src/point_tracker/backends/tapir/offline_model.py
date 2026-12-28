@@ -9,15 +9,15 @@ from image_tools import ImageSize
 
 from ...queries import QueryPoints
 from ..estimate import TrackEstimate
+from ..offline_model import OfflineTrackingModel
 from ..tapir_logits import TapirLogits
 from ..tapnet_frame_adapter import TapnetFrameAdapter
-from ..video_model import VideoTrackingModel
 from .feature_levels import TapirFeatureLevels
 from .model_runtimes import TapirModelRuntimes
 
 
 @dataclass(frozen=True, eq=False)
-class TapirVideoTrackingModel(VideoTrackingModel):
+class TapirOfflineTrackingModel(OfflineTrackingModel):
     """
     TAPIR and BootsTAPIR over a whole video.
 

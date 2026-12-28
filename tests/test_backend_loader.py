@@ -51,7 +51,7 @@ def test_onnx_export_tracks_like_pytorch(
     checkpoint_settings: PointTrackerSettings, frames: ImageBatch, tmp_path: Path
 ) -> None:
     selector: CoordinatesPointSelector = CoordinatesPointSelector.from_coordinates([(10.0, 10.0)])
-    expected: PointTracks = TrackerLoader.load(checkpoint_settings).track(frames, selector, frame_index=2)
+    expected: PointTracks = TrackerLoader.load_offline(checkpoint_settings).track(frames, {2: selector})
     export_directory: Path = tmp_path / "export"
     TrackerExporter.export(checkpoint_settings, export_directory)
     exported_models: ExportedTrackerModels = ExportedTrackerModels.read(export_directory)
@@ -62,7 +62,7 @@ def test_onnx_export_tracks_like_pytorch(
         weights=WeightsSettings(name=str(export_directory)),
         execution=RuntimeSettings(runtime=RuntimeKind.ONNX),
     )
-    actual: PointTracks = TrackerLoader.load(onnx_settings).track(frames, selector, frame_index=2)
+    actual: PointTracks = TrackerLoader.load_offline(onnx_settings).track(frames, {2: selector})
     np.testing.assert_allclose(actual.coordinates, expected.coordinates, atol=1e-6)
     np.testing.assert_allclose(actual.visibility_scores, 0.75)
 
@@ -123,7 +123,7 @@ def test_export_of_other_runtime_is_rejected(checkpoint_settings: PointTrackerSe
         execution=RuntimeSettings(runtime=RuntimeKind.TRITON),
     )
     with pytest.raises(ValueError, match="exported for runtime"):
-        TrackerLoader.load(triton_settings)
+        TrackerLoader.load_offline(triton_settings)
 
 
 def test_export_of_another_backend_is_rejected(checkpoint_settings: PointTrackerSettings, tmp_path: Path) -> None:
@@ -137,7 +137,7 @@ def test_export_of_another_backend_is_rejected(checkpoint_settings: PointTracker
     )
 
     with pytest.raises(ValueError, match="exported with backend cotracker3"):
-        TrackerLoader.load(other)
+        TrackerLoader.load_offline(other)
 
 
 def test_unknown_parameters_are_rejected_before_the_checkpoint_is_looked_for() -> None:
@@ -146,7 +146,7 @@ def test_unknown_parameters_are_rejected_before_the_checkpoint_is_looked_for() -
     )
 
     with pytest.raises(ValueError, match="model_size"):
-        TrackerLoader.load(settings)
+        TrackerLoader.load_offline(settings)
     with pytest.raises(ValueError, match="model_size"):
         TrackerExporter.export(settings, Path("unused"))
 
@@ -157,13 +157,13 @@ def test_use_of_a_checkpoint_is_checked_against_its_declared_license(
     downloader: ModelDownloader = ModelDownloader(use_policy=COMMERCIAL_USE)
 
     with pytest.raises(UseRestrictionError) as raised:
-        TrackerLoader.load(checkpoint_settings, downloader)
+        TrackerLoader.load_offline(checkpoint_settings, downloader)
     assert raised.value.assessment.licenses == frozenset({UNDECLARED_LICENSE})
     declared: PointTrackerSettings = dataclasses.replace(
         checkpoint_settings, weights=dataclasses.replace(checkpoint_settings.weights, license=License.MIT)
     )
-    assert TrackerLoader.load(declared, downloader).license is License.MIT
-    assert TrackerLoader.load(checkpoint_settings).license == UNDECLARED_LICENSE
+    assert TrackerLoader.load_offline(declared, downloader).license is License.MIT
+    assert TrackerLoader.load_offline(checkpoint_settings).license == UNDECLARED_LICENSE
 
 
 @pytest.mark.parametrize(
@@ -188,8 +188,34 @@ def test_use_of_an_export_is_checked_for_the_checkpoint_it_was_made_from(
     )
 
     with pytest.raises(UseRestrictionError, match=restricting):
-        TrackerLoader.load(onnx_settings, ModelDownloader(use_policy=COMMERCIAL_USE))
+        TrackerLoader.load_offline(onnx_settings, ModelDownloader(use_policy=COMMERCIAL_USE))
     expected: LicenseExpression = (
         UNDECLARED_LICENSE if source_weights is None else TRACKER_WEIGHTS.get(source_weights).license
     )
-    assert TrackerLoader.load(onnx_settings).license == expected
+    assert TrackerLoader.load_offline(onnx_settings).license == expected
+
+
+def test_offline_checkpoint_is_rejected_for_online_tracking(checkpoint_settings: PointTrackerSettings) -> None:
+    with pytest.raises(ValueError, match="offline checkpoint"):
+        TrackerLoader.load_online(checkpoint_settings)
+
+
+def test_offline_backend_is_rejected_for_online_tracking_before_the_checkpoint_is_looked_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(DriftLoader, "IS_ONLINE_SUPPORTED", False)
+    settings: PointTrackerSettings = PointTrackerSettings(
+        backend=TrackerBackend.TAPIR, weights=WeightsSettings(name="missing.pth")
+    )
+
+    with pytest.raises(ValueError, match="backend tapir cannot track online"):
+        TrackerLoader.load_online(settings)
+
+
+def test_visibility_threshold_of_the_settings_goes_before_that_of_the_model(
+    checkpoint_settings: PointTrackerSettings,
+) -> None:
+    strict: PointTrackerSettings = dataclasses.replace(checkpoint_settings, visibility_threshold=0.9)
+
+    assert TrackerLoader.load_offline(checkpoint_settings).visibility_threshold == 0.5
+    assert TrackerLoader.load_offline(strict).visibility_threshold == 0.9
