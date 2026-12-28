@@ -65,8 +65,8 @@ import sys
 from point_tracker import TrackerBackend
 
 TrackerBackend.TAPNEXT.loader
-loaded = {name.split(".")[2] for name in sys.modules if name.startswith("point_tracker.backends.")}
-assert loaded & {backend.value for backend in TrackerBackend} == {"tapnext"}, loaded
+loaded = {backend for backend in TrackerBackend if f"point_tracker.backends.{backend.value}.loader" in sys.modules}
+assert loaded == {TrackerBackend.TAPNEXT}, loaded
 assert not {"cotracker", "tapnet", "alltracker"} & set(sys.modules)
 """
     subprocess.run([sys.executable, "-c", script], check=True)

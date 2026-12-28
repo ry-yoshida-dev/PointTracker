@@ -6,10 +6,11 @@ from inference_engine import JsonObject, RuntimeKind
 from license_kit import LicenseExpression
 from model_downloader import DownloadedModel, ModelDownloader
 
+from .backends.weights import TRACKER_WEIGHTS
 from .export import ExportedTrackerModels
+from .loading import CheckpointResolver
 from .settings import PointTrackerSettings
 from .tracker import PointTracker
-from .weights import TRACKER_WEIGHTS, CheckpointResolver
 
 if TYPE_CHECKING:
     from .backends.backend import AnyBackendLoader

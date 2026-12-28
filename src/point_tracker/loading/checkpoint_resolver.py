@@ -14,7 +14,7 @@ from model_downloader import (
     WeightsSettings,
 )
 
-from .catalog import TRACKER_WEIGHTS
+from ..backends.weights import TRACKER_WEIGHTS
 
 
 class CheckpointResolver:

@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING
 from inference_engine import OnnxExportSettings
 from model_downloader import DownloadedModel, ModelDownloader
 
+from ...loading import CheckpointResolver
 from ...settings import PointTrackerSettings
-from ...weights import CheckpointResolver
 from ..models import ExportedTrackerModels
 from .source import TrackerOnnxSource
 

@@ -17,6 +17,15 @@ video, which differ in the last bits (2e-5 pixels in a test): its frames now hav
   `VideoTrackingModel.track` and `StreamTracker.push` hold or take one, a stream frame being a batch of one.
 - Transparent PIL frames are composited over white and 16-bit ones scaled down to 8 bits, instead of dropping the alpha
   channel and clipping.
+- **Breaking:** each backend declares its checkpoints in its folder. `TRACKER_WEIGHTS` is still in `point_tracker`.
+
+  | Before | After |
+  | ------ | ----- |
+  | `weights.CheckpointResolver`, `weights.checkpoint_resolver` | `loading.CheckpointResolver`, `loading.checkpoint_resolver` |
+  | `weights.catalog` | `backends.weights` |
+  | `weights.tables.cotracker3`, `weights.tables.alltracker` | `backends.cotracker3.weights`, `backends.alltracker.weights` |
+  | `weights.tables.tapnet` | `backends.tapnet_weights` |
+  | `weights.checkpoint_repository`, `weights.unestablished_training_data` | `backends.checkpoint_repository`, `backends.unestablished_training_data` |
 
 ### Removed
 

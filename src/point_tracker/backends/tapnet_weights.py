@@ -20,8 +20,8 @@ Pinned to the commit read in December 2026; the digests are the Hub's LFS object
 from license_kit import License, LicenseCombination, WorkOrigin
 from model_downloader import ModelWeights
 
-from ..checkpoint_repository import CheckpointRepository
-from ..unestablished_training_data import UNESTABLISHED_TRAINING_DATA
+from .checkpoint_repository import CheckpointRepository
+from .unestablished_training_data import UNESTABLISHED_TRAINING_DATA
 
 _REPOSITORY: CheckpointRepository = CheckpointRepository(
     repository_id="google/tapnet", revision="5d3fb48e76c5422841e38501514121e251beabb7"

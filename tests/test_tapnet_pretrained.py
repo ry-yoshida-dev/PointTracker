@@ -28,7 +28,7 @@ from point_tracker import (
     TrackingSession,
     TrackingStream,
 )
-from point_tracker.weights import CheckpointResolver
+from point_tracker.loading import CheckpointResolver
 
 from .sample_video import sample_video
 

@@ -25,7 +25,7 @@ from model_downloader import (
 )
 
 from point_tracker import TRACKER_WEIGHTS
-from point_tracker.weights import CheckpointResolver
+from point_tracker.loading import CheckpointResolver
 
 from .code_on_load import CodeOnLoad
 from .stub_hub import StubHub

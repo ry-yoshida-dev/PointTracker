@@ -3,6 +3,7 @@ Points followed through videos and live streams by CoTracker3, TAPIR, TAPNext an
 """
 
 from .backends import StreamTracker, TrackerBackend, TrackEstimate, VideoTrackingModel
+from .backends.weights import TRACKER_WEIGHTS
 from .export import TrackerExporter
 from .loader import TrackerLoader
 from .queries import (
@@ -20,7 +21,6 @@ from .settings import PointTrackerSettings
 from .stream import TrackingStream
 from .tracker import PointTracker
 from .visualization import TrackRenderer
-from .weights import TRACKER_WEIGHTS
 
 __all__ = [
     "TRACKER_WEIGHTS",

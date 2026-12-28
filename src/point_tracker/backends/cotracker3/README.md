@@ -12,6 +12,7 @@ window late, and offline tracking replays the stream.
 | Component | Description |
 | --------- | ----------- |
 | [parameters.py](./parameters.py) | `CoTracker3Parameters`: iterations and support grid of the settings. |
+| [weights.py](./weights.py) | `COTRACKER3_WEIGHTS`: the checkpoints of `facebook/cotracker3`, with their sources. |
 | [loader.py](./loader.py) | `CoTracker3BackendLoader`: turns an offline or online checkpoint or export into its models. |
 | [checkpoint_configuration.py](./checkpoint_configuration.py) | `CoTracker3CheckpointConfiguration`: window length, model size and iterations of a checkpoint, saved with its exports, and the support grid laid out at that size. |
 | [model_runtimes.py](./model_runtimes.py) | `CoTracker3ModelRuntimes`: names the models of a checkpoint and calls the frame encoder, track feature sampler and window refiner. |

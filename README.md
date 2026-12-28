@@ -35,7 +35,7 @@ which also serves the ry-yoshida-dev packages and the backend forks it depends o
 
 Each backend extra installs a fork of the authors' code that splits the model into exportable modules. The CoTracker3
 weights are licensed CC BY-NC 4.0 by their authors, the TAPIR and TAPNext weights Apache 2.0 and the AllTracker weights
-MIT; most were also trained on data whose terms are not established, as [weights](src/point_tracker/weights/README.md)
+MIT; most were also trained on data whose terms are not established, as [backends](src/point_tracker/backends/README.md)
 tells.
 
 ## Usage

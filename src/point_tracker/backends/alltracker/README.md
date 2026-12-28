@@ -12,6 +12,7 @@ quickly with the frame size; set `model_size` to bound it.
 | Component | Description |
 | --------- | ----------- |
 | [parameters.py](./parameters.py) | `AllTrackerParameters`: iterations and model size of the settings. |
+| [weights.py](./weights.py) | `ALLTRACKER_WEIGHTS`: the checkpoints of `aharley/alltracker`, with their sources. |
 | [loader.py](./loader.py) | `AllTrackerBackendLoader`: turns a checkpoint or export into the offline model and the streams. |
 | [checkpoint_configuration.py](./checkpoint_configuration.py) | `AllTrackerCheckpointConfiguration`: window length, step and iterations of a checkpoint, saved with its exports. |
 | [model_runtimes.py](./model_runtimes.py) | `AllTrackerModelRuntimes`: names the models of a checkpoint and calls the frame encoder and the window refiner. |

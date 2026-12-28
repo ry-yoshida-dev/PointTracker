@@ -18,9 +18,9 @@ for every backend.
 | [stream.py](./stream.py) | `TrackingStream`: frames pushed one by one, returning the frames that settled. |
 | [queries/](./queries/README.md) | What to track: coordinates, grids, masks and dense selectors. |
 | [results/](./results/README.md) | `PointFrame`, `PointTrajectory` and `PointTracks`, as sessions and streams return them. |
-| [backends/](./backends/README.md) | `TrackerBackend` and how each backend tracks: parameters, models, loader and the `TrackEstimate` they give. |
+| [backends/](./backends/README.md) | `TrackerBackend` and how each backend tracks: parameters, models, loader and the `TrackEstimate` they give; `TRACKER_WEIGHTS`, the catalog of the preset checkpoints. |
 | [export/](./export/README.md) | `TrackerExporter`: exports a checkpoint for ONNX Runtime or Triton. |
-| [weights/](./weights/README.md) | `TRACKER_WEIGHTS`, the catalog of the preset checkpoints, and how the `weights` of settings are found. |
+| [loading/](./loading/README.md) | `CheckpointResolver`: finds the checkpoint the `weights` of settings name. |
 | [visualization/](./visualization/README.md) | `TrackRenderer`: draws points and trails on a frame. |
 | [config/](./config/README.md) | YAML presets of every checkpoint. |
 | [py.typed](./py.typed) | Marks the package as typed. |
