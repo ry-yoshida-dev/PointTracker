@@ -7,6 +7,8 @@ the API.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-28
+
 Tracking results are bit-identical for 8-bit RGB frames, except those of the online CoTracker3 checkpoint over a whole
 video, which differ in the last bits (2e-5 pixels in a test): its frames now have the memory layout online tracking
 already had.
