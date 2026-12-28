@@ -7,6 +7,11 @@ the API.
 
 ## [Unreleased]
 
+### Changed
+
+- Needs ImageContainer 0.5.1, ImageTools 0.3.0, InferenceEngine 0.8.0 and ModelDownloader 0.6.0.
+- The presets list `fixed_batch_size` of the Core ML settings.
+
 ## [0.4.0] - 2026-12-28
 
 Tracking results are bit-identical for 8-bit RGB frames, except those of the online CoTracker3 checkpoint over a whole
