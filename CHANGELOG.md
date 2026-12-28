@@ -7,6 +7,8 @@ the API.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 Tracking results are bit-identical, and existing export directories load. Preset paths are unchanged.
 
 ### Changed
