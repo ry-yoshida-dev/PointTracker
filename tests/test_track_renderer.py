@@ -5,7 +5,7 @@ from image_container import ChannelOrder, ImageContainer
 from image_container.containers.array.container import ArrayImageContainer
 from image_container.containers.pil.container import PILImageContainer
 from image_container.containers.tensor.container import TensorImageContainer
-from image_size import ImageSize
+from image_tools import ImageSize
 from PIL import Image
 
 from point_tracker import PointTracks, TrackRenderer

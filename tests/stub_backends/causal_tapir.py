@@ -4,7 +4,7 @@ import torch
 
 from point_tracker.backends.causal_tapir.checkpoint_configuration import CausalTapirCheckpointConfiguration
 from point_tracker.backends.causal_tapir.model_runtimes import CausalTapirModelRuntimes
-from point_tracker.backends.causal_tapir.stream_state import CausalTapirStreamTrackingState
+from point_tracker.backends.causal_tapir.stream_tracker import CausalTapirStreamTracker
 
 from ..function_model import FunctionModel
 from .values import CONFIDENT, SIZE
@@ -40,11 +40,11 @@ class StubCausalTapir:
             self._step,
         )
 
-    def open_stream(self, point_batch_size: int) -> CausalTapirStreamTrackingState:
+    def open_stream(self, point_batch_size: int) -> CausalTapirStreamTracker:
         models: CausalTapirModelRuntimes = CausalTapirModelRuntimes(
             {"query_encoder": self.query_encoder, "step": self.step}
         )
-        return CausalTapirStreamTrackingState(models, self.CONFIGURATION, point_batch_size)
+        return CausalTapirStreamTracker(models, self.CONFIGURATION, point_batch_size)
 
     @staticmethod
     def _encode(inputs: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:

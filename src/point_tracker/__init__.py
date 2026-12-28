@@ -2,17 +2,17 @@
 Points followed through videos and live streams by CoTracker3, TAPIR, TAPNext and AllTracker, behind one interface.
 """
 
-from .backends import StreamTrackingState, TrackerBackend, TrackEstimate, VideoTrackingModel
+from .backends import StreamTracker, TrackerBackend, TrackEstimate, VideoTrackingModel
 from .export import TrackerExporter
 from .frames import FrameInput, VideoFrames
 from .loader import TrackerLoader
 from .queries import (
-    CoordinatesPointQuery,
-    DensePointQuery,
+    CoordinatesPointSelector,
+    DensePointSelector,
     GridLayout,
-    GridPointQuery,
-    MaskPointQuery,
-    PointQuery,
+    GridPointSelector,
+    MaskPointSelector,
+    PointSelector,
     QueryPoints,
 )
 from .results import PointFrame, PointTracks, PointTrajectory
@@ -25,20 +25,20 @@ from .weights import TRACKER_WEIGHTS
 
 __all__ = [
     "TRACKER_WEIGHTS",
-    "CoordinatesPointQuery",
-    "DensePointQuery",
+    "CoordinatesPointSelector",
+    "DensePointSelector",
     "FrameInput",
     "GridLayout",
-    "GridPointQuery",
-    "MaskPointQuery",
+    "GridPointSelector",
+    "MaskPointSelector",
     "PointFrame",
-    "PointQuery",
+    "PointSelector",
     "PointTracker",
     "PointTrackerSettings",
     "PointTracks",
     "PointTrajectory",
     "QueryPoints",
-    "StreamTrackingState",
+    "StreamTracker",
     "TrackEstimate",
     "TrackRenderer",
     "TrackerBackend",

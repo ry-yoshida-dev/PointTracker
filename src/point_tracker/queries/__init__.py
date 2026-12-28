@@ -1,14 +1,14 @@
 from .grid_layout import GridLayout
-from .point_queries import CoordinatesPointQuery, DensePointQuery, GridPointQuery, MaskPointQuery
-from .point_query import PointQuery
+from .point_selector import PointSelector
+from .point_selectors import CoordinatesPointSelector, DensePointSelector, GridPointSelector, MaskPointSelector
 from .points import QueryPoints
 
 __all__ = [
-    "CoordinatesPointQuery",
-    "DensePointQuery",
+    "CoordinatesPointSelector",
+    "DensePointSelector",
     "GridLayout",
-    "GridPointQuery",
-    "MaskPointQuery",
-    "PointQuery",
+    "GridPointSelector",
+    "MaskPointSelector",
+    "PointSelector",
     "QueryPoints",
 ]

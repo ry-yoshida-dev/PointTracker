@@ -3,13 +3,13 @@ from dataclasses import dataclass
 import numpy as np
 from array_type import Float64Array
 from geometry import Points2D
-from image_size import ImageSize
+from image_tools import ImageSize
 
-from ..point_query import PointQuery
+from ..point_selector import PointSelector
 
 
 @dataclass(frozen=True, eq=False)
-class CoordinatesPointQuery(PointQuery):
+class CoordinatesPointSelector(PointSelector):
     """
     Points at given pixel coordinates.
 
@@ -31,9 +31,9 @@ class CoordinatesPointQuery(PointQuery):
             raise ValueError("coordinates must be finite.")
 
     @classmethod
-    def from_coordinates(cls, coordinates: list[tuple[float, float]]) -> "CoordinatesPointQuery":
+    def from_coordinates(cls, coordinates: list[tuple[float, float]]) -> "CoordinatesPointSelector":
         """
-        Build the query from ``(x, y)`` pairs.
+        Build the selector from ``(x, y)`` pairs.
 
         Parameters
         ----------
@@ -42,7 +42,7 @@ class CoordinatesPointQuery(PointQuery):
 
         Returns
         -------
-        CoordinatesPointQuery
+        CoordinatesPointSelector
             Query of the points.
         """
         return cls(points=Points2D(value=np.asarray(coordinates, dtype=np.float64).reshape(-1, 2)))

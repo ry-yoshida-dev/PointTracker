@@ -7,7 +7,7 @@ from point_tracker import TrackEstimate, VideoFrames
 from point_tracker.backends.stream_replay import StreamReplayVideoTrackingModel
 from point_tracker.queries import QueryPoints
 
-from .drifting import DelayedDriftingState
+from .drifting import DelayedDriftingStreamTracker
 
 QUERIES: QueryPoints = QueryPoints(
     frame_indices=np.array([3, 0, 3], dtype=np.int64),
@@ -16,7 +16,7 @@ QUERIES: QueryPoints = QueryPoints(
 
 
 def test_forward_replay_starts_each_point_on_its_query_frame(frames: VideoFrames) -> None:
-    estimate: TrackEstimate = StreamReplayVideoTrackingModel(partial(DelayedDriftingState, 2), 0.5).track(
+    estimate: TrackEstimate = StreamReplayVideoTrackingModel(partial(DelayedDriftingStreamTracker, 2), 0.5).track(
         frames, QUERIES, is_bidirectional=False
     )
     times: Float64Array = np.arange(len(frames), dtype=np.float64)
@@ -27,7 +27,7 @@ def test_forward_replay_starts_each_point_on_its_query_frame(frames: VideoFrames
 
 
 def test_bidirectional_replay_fills_frames_before_the_query_backwards(frames: VideoFrames) -> None:
-    estimate: TrackEstimate = StreamReplayVideoTrackingModel(partial(DelayedDriftingState, 1), 0.5).track(
+    estimate: TrackEstimate = StreamReplayVideoTrackingModel(partial(DelayedDriftingStreamTracker, 1), 0.5).track(
         frames, QUERIES, is_bidirectional=True
     )
     times: Float64Array = np.arange(len(frames), dtype=np.float64)

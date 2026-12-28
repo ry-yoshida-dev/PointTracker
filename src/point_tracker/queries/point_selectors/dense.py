@@ -1,18 +1,18 @@
 from dataclasses import dataclass
 
 from array_type import Float64Array
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from ..grid_layout import GridLayout
-from ..point_query import PointQuery
+from ..point_selector import PointSelector
 
 
 @dataclass(frozen=True)
-class DensePointQuery(PointQuery):
+class DensePointSelector(PointSelector):
     """
     Every pixel of the frame, or every ``stride``-th pixel in both directions from the top-left one.
 
-    Dense queries on large frames give many points. AllTracker estimates every pixel anyway, at the cost of one dense
+    Dense selectors on large frames give many points. AllTracker estimates every pixel anyway, at the cost of one dense
     pass; TAPIR and causal TAPIR track points in batches of ``point_batch_size``; CoTracker3 and TAPNext track every
     point jointly in one call, with memory growing with the point count, so give them a ``stride``.
 

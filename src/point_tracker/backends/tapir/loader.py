@@ -3,11 +3,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 import torch
-from image_size import ImageSize
+from image_tools import ImageSize
 from inference_engine import ModelRuntime, OnnxModelSource
 
 from ..loader import BackendLoader
-from ..stream_state import StreamTrackingState
+from ..stream_tracker import StreamTracker
 from ..tapir_parameters import TapirParameters
 from ..video_model import VideoTrackingModel
 from .checkpoint_configuration import TapirCheckpointConfiguration
@@ -64,7 +64,7 @@ class TapirBackendLoader(BackendLoader[TapirParameters, TapirCheckpointConfigura
 
     def assemble(
         self, configuration: TapirCheckpointConfiguration, runtimes: Mapping[str, ModelRuntime]
-    ) -> tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]:
+    ) -> tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]:
         """
         Build the offline model.
 
@@ -77,7 +77,7 @@ class TapirBackendLoader(BackendLoader[TapirParameters, TapirCheckpointConfigura
 
         Returns
         -------
-        tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]
+        tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]
             The offline model alone.
 
         Raises

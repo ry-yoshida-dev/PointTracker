@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import numpy as np
 from array_type import UInt8Array
 from image_container import ImageContainerType
-from image_size import ImageSize
+from image_tools import ImageSize
 from PIL import Image
 
 type FrameInput = Image.Image | ImageContainerType

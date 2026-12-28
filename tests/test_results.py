@@ -4,7 +4,7 @@ from array_type import Float64Array, UInt8Array
 from PIL import Image
 
 from point_tracker import (
-    CoordinatesPointQuery,
+    CoordinatesPointSelector,
     PointFrame,
     PointTracker,
     PointTracks,
@@ -16,7 +16,7 @@ from point_tracker import (
 
 
 def tracks_of(tracker: PointTracker, frames: VideoFrames) -> PointTracks:
-    return tracker.track(frames, CoordinatesPointQuery.from_coordinates([(5.0, 5.0), (8.0, 20.0)]), frame_index=1)
+    return tracker.track(frames, CoordinatesPointSelector.from_coordinates([(5.0, 5.0), (8.0, 20.0)]), frame_index=1)
 
 
 def test_select_and_frames(tracker: PointTracker, frames: VideoFrames) -> None:

@@ -8,7 +8,7 @@ from array_type import Int64Array
 from ..frames import VideoFrames
 from ..queries import QueryPoints
 from .estimate import TrackEstimate
-from .stream_state import StreamTrackingState
+from .stream_tracker import StreamTracker
 from .video_model import VideoTrackingModel
 
 
@@ -22,13 +22,13 @@ class StreamReplayVideoTrackingModel(VideoTrackingModel):
 
     Attributes
     ----------
-    open_stream : Callable[[], StreamTrackingState]
-        Opens the state of a new stream, without frames and points.
+    open_stream : Callable[[], StreamTracker]
+        Opens the tracker of a new stream, without frames and points.
     default_visibility_threshold : float
         Visibility score from which a point counts as visible, as the model's authors use it.
     """
 
-    open_stream: Callable[[], StreamTrackingState]
+    open_stream: Callable[[], StreamTracker]
     default_visibility_threshold: float
 
     def track(self, frames: VideoFrames, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
@@ -63,12 +63,12 @@ class StreamReplayVideoTrackingModel(VideoTrackingModel):
         ordered: QueryPoints = queries.take(order)
         bounds: Int64Array = np.searchsorted(ordered.frame_indices, np.arange(frame_count + 1)).astype(np.int64)
         start: int = int(ordered.frame_indices[0])
-        state: StreamTrackingState = self.open_stream()
+        tracker: StreamTracker = self.open_stream()
         settled: list[TrackEstimate] = [
-            state.push(frames.pixels[index], ordered.coordinates[bounds[index] : bounds[index + 1]])
+            tracker.push(frames.pixels[index], ordered.coordinates[bounds[index] : bounds[index + 1]])
             for index in range(start, frame_count)
         ]
-        settled.append(state.finish())
+        settled.append(tracker.finish())
         for part in settled:
             rows: slice = slice(start + part.first_frame_index, start + part.first_frame_index + part.frame_count)
             columns: Int64Array = order[: part.point_count]

@@ -1,10 +1,10 @@
 import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
-from image_size import ImageSize
+from image_tools import ImageSize
 
-from .backends import StreamTrackingState, TrackEstimate
+from .backends import StreamTracker, TrackEstimate
 from .frames import FrameInput, VideoFrames
-from .queries import PointQuery
+from .queries import PointSelector
 from .results import PointFrame
 
 
@@ -18,18 +18,18 @@ class TrackingStream:
     frame holds every point added up to the newest frame; points queried after it have no position on it.
     """
 
-    def __init__(self, state: StreamTrackingState, visibility_threshold: float) -> None:
+    def __init__(self, tracker: StreamTracker, visibility_threshold: float) -> None:
         """
-        Open a stream on a tracking state.
+        Open a stream on the tracker of a model.
 
         Parameters
         ----------
-        state : StreamTrackingState
-            Tracking state of the model.
+        tracker : StreamTracker
+            Tracks the points on the frames of this stream, as the model does.
         visibility_threshold : float
             Score from which a point counts as visible.
         """
-        self._state: StreamTrackingState = state
+        self._tracker: StreamTracker = tracker
         self._visibility_threshold: float = visibility_threshold
         self._image_size: ImageSize | None = None
         self._frame_count: int = 0
@@ -97,7 +97,7 @@ class TrackingStream:
         """
         return self._is_finished
 
-    def push(self, frame: FrameInput, query: PointQuery | None = None) -> tuple[PointFrame, ...]:
+    def push(self, frame: FrameInput, selector: PointSelector | None = None) -> tuple[PointFrame, ...]:
         """
         Track the points on the next frame, optionally adding points queried on it.
 
@@ -105,7 +105,7 @@ class TrackingStream:
         ----------
         frame : FrameInput
             Next frame.
-        query : PointQuery | None, optional
+        selector : PointSelector | None, optional
             Points to start tracking from this frame.
 
         Returns
@@ -116,7 +116,7 @@ class TrackingStream:
         Raises
         ------
         ValueError
-            If the stream is finished, the frame size differs from the previous frames or the query does not fit.
+            If the stream is finished, the frame size differs from the previous frames or the selector does not fit.
         """
         if self._is_finished:
             raise ValueError("the stream is finished.")
@@ -127,8 +127,8 @@ class TrackingStream:
                 f"stream frames must be {self._image_size.width}x{self._image_size.height}. "
                 + f"got {frame_size.width}x{frame_size.height}"
             )
-        coordinates: Float64Array = np.zeros((0, 2)) if query is None else query.resolve(frame_size)
-        estimate: TrackEstimate = self._state.push(pixels, coordinates)
+        coordinates: Float64Array = np.zeros((0, 2)) if selector is None else selector.resolve(frame_size)
+        estimate: TrackEstimate = self._tracker.push(pixels, coordinates)
         self._image_size = frame_size
         first_id: int = len(self._point_ids)
         self._point_ids.extend(range(first_id, first_id + len(coordinates)))
@@ -155,7 +155,7 @@ class TrackingStream:
         self._is_finished = True
         if self._image_size is None:
             return ()
-        return self._frames_of(self._state.finish(), self._image_size)
+        return self._frames_of(self._tracker.finish(), self._image_size)
 
     def _frames_of(self, estimate: TrackEstimate, image_size: ImageSize) -> tuple[PointFrame, ...]:
         if not estimate.frame_count:

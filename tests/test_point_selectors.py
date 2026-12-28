@@ -3,9 +3,9 @@ import pytest
 from array_type import BoolArray, Float64Array
 from geometry import Box2D, Box2DFormat
 from image_container import BinaryImage
-from image_size import ImageSize
+from image_tools import ImageSize
 
-from point_tracker import CoordinatesPointQuery, DensePointQuery, GridLayout, GridPointQuery, MaskPointQuery
+from point_tracker import CoordinatesPointSelector, DensePointSelector, GridLayout, GridPointSelector, MaskPointSelector
 from point_tracker.queries import QueryPoints
 
 SIZE: ImageSize = ImageSize(width=10, height=6)
@@ -23,7 +23,7 @@ def test_grid_layout_without_room_is_empty() -> None:
 
 def test_grid_query_keeps_points_in_region() -> None:
     region: Box2D = Box2D.register(value=np.array([0.0, 0.0, 3.0, 5.0]), box2d_format=Box2DFormat.XYXY)
-    points: Float64Array = GridPointQuery.with_spacing(1.0, margin=0.0, region=region).resolve(SIZE)
+    points: Float64Array = GridPointSelector.with_spacing(1.0, margin=0.0, region=region).resolve(SIZE)
     assert len(points) == 4 * 6
     assert points[:, 0].max() == 3.0
 
@@ -31,32 +31,32 @@ def test_grid_query_keeps_points_in_region() -> None:
 def test_mask_query_keeps_points_in_mask() -> None:
     mask: BoolArray = np.zeros((SIZE.height, SIZE.width), dtype=bool)
     mask[:, 5:] = True
-    points: Float64Array = MaskPointQuery.with_spacing(BinaryImage(value=mask), 1.0, margin=0.0).resolve(SIZE)
+    points: Float64Array = MaskPointSelector.with_spacing(BinaryImage(value=mask), 1.0, margin=0.0).resolve(SIZE)
     assert len(points) == 5 * 6
     assert points[:, 0].min() == 5.0
 
 
 def test_mask_query_rejects_other_size() -> None:
     with pytest.raises(ValueError, match="mask"):
-        MaskPointQuery.with_spacing(BinaryImage(value=np.ones((2, 2), dtype=bool)), 1.0).resolve(SIZE)
+        MaskPointSelector.with_spacing(BinaryImage(value=np.ones((2, 2), dtype=bool)), 1.0).resolve(SIZE)
 
 
 def test_dense_query_covers_every_strided_pixel() -> None:
-    points: Float64Array = DensePointQuery(stride=2).resolve(SIZE)
+    points: Float64Array = DensePointSelector(stride=2).resolve(SIZE)
     assert len(points) == 5 * 3
     np.testing.assert_allclose(points[1], [2.0, 0.0])
 
 
 def test_coordinates_query_rejects_points_off_the_frame() -> None:
     with pytest.raises(ValueError, match="lie in"):
-        CoordinatesPointQuery.from_coordinates([(10.0, 0.0)]).resolve(SIZE)
+        CoordinatesPointSelector.from_coordinates([(10.0, 0.0)]).resolve(SIZE)
 
 
 def test_invalid_layouts_are_rejected() -> None:
     with pytest.raises(ValueError):
         GridLayout(spacing=0.0)
     with pytest.raises(ValueError):
-        DensePointQuery(stride=0)
+        DensePointSelector(stride=0)
 
 
 def test_query_points_reversed_renumbers_frames() -> None:

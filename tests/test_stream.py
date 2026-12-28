@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from point_tracker import CoordinatesPointQuery, PointFrame, PointTracker, PointTracks, TrackingStream, VideoFrames
+from point_tracker import CoordinatesPointSelector, PointFrame, PointTracker, PointTracks, TrackingStream, VideoFrames
 
 from .conftest import STREAM_DELAY
 
@@ -11,10 +11,10 @@ def test_stream_settles_frames_after_the_delay(tracker: PointTracker, frames: Vi
     stream: TrackingStream = tracker.start_stream()
     settled: list[PointFrame] = []
     for index, pixels in enumerate(frames):
-        query: CoordinatesPointQuery | None = (
-            CoordinatesPointQuery.from_coordinates([(5.0, 5.0)]) if index in (0, 3) else None
+        selector: CoordinatesPointSelector | None = (
+            CoordinatesPointSelector.from_coordinates([(5.0, 5.0)]) if index in (0, 3) else None
         )
-        new_frames: tuple[PointFrame, ...] = stream.push(Image.fromarray(pixels), query)
+        new_frames: tuple[PointFrame, ...] = stream.push(Image.fromarray(pixels), selector)
         assert len(new_frames) == (1 if index >= STREAM_DELAY else 0)
         settled.extend(new_frames)
     settled.extend(stream.finish())

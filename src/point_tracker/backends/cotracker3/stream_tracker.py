@@ -7,14 +7,14 @@ from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
 from ...frames import VideoFrames
 from ..estimate import TrackEstimate
 from ..frame_window import FrameWindow
-from ..stream_state import StreamTrackingState
+from ..stream_tracker import StreamTracker
 from .checkpoint_configuration import CoTracker3CheckpointConfiguration
-from .model_frame import CoTracker3ModelFrame
+from .frame_adapter import CoTracker3FrameAdapter
 from .model_runtimes import CoTracker3ModelRuntimes
 from .window_tracks import CoTracker3WindowTracks
 
 
-class CoTracker3StreamTrackingState(StreamTrackingState):
+class CoTracker3StreamTracker(StreamTracker):
     """
     Online CoTracker3 over a stream: windows of ``window_frame_count`` frames sliding by half a window.
 
@@ -51,7 +51,7 @@ class CoTracker3StreamTrackingState(StreamTrackingState):
             configuration.window_frame_count, configuration.window_step
         )
         self._support_points: Float64Array = configuration.support_points(support_grid_size)
-        self._model_frame: CoTracker3ModelFrame | None = None
+        self._frame_adapter: CoTracker3FrameAdapter | None = None
         self._query_frames: Int64Array = np.zeros((0,), dtype=np.int64)
         self._query_coordinates: Float64Array = np.zeros((0, 2))
         self._is_support: BoolArray = np.zeros((0,), dtype=np.bool_)
@@ -76,19 +76,19 @@ class CoTracker3StreamTrackingState(StreamTrackingState):
             Every point on the frames settled by this frame.
         """
         video: VideoFrames = VideoFrames(pixels=frame[None])
-        if self._model_frame is None:
-            self._model_frame = CoTracker3ModelFrame(
+        if self._frame_adapter is None:
+            self._frame_adapter = CoTracker3FrameAdapter(
                 image_size=video.image_size,
                 model_size=self._configuration.model_size,
             )
             self._add_points(0, self._support_points, is_support=True)
-        model_frame: CoTracker3ModelFrame = self._model_frame
-        self._add_points(self._window.frame_count, model_frame.to_model(new_coordinates), is_support=False)
-        self._window.add(self._models.encode(model_frame.prepare(video), 1)[0])
+        frame_adapter: CoTracker3FrameAdapter = self._frame_adapter
+        self._add_points(self._window.frame_count, frame_adapter.to_model(new_coordinates), is_support=False)
+        self._window.add(self._models.encode(frame_adapter.prepare(video), 1)[0])
         estimates: list[TrackEstimate] = []
         while self._window.is_complete:
             output: CoTracker3WindowTracks = self._refine_window()
-            estimates.append(self._settle(model_frame, output, output.start + self._configuration.window_step))
+            estimates.append(self._settle(frame_adapter, output, output.start + self._configuration.window_step))
         return TrackEstimate.concatenate(estimates, self._settled_count, self._user_count)
 
     def finish(self) -> TrackEstimate:
@@ -100,16 +100,16 @@ class CoTracker3StreamTrackingState(StreamTrackingState):
         TrackEstimate
             Every point on the remaining frames; a stream shorter than a window is refined in one padded window.
         """
-        model_frame: CoTracker3ModelFrame | None = self._model_frame
-        if model_frame is None:
+        frame_adapter: CoTracker3FrameAdapter | None = self._frame_adapter
+        if frame_adapter is None:
             return TrackEstimate.untracked(0, 0, 0)
         frame_count: int = self._window.frame_count
         step: int = self._configuration.window_step
         estimates: list[TrackEstimate] = []
         while self._window.start < frame_count - step or self._previous is None:
             output: CoTracker3WindowTracks = self._refine_window()
-            estimates.append(self._settle(model_frame, output, output.start + step))
-        estimates.append(self._settle(model_frame, self._previous, frame_count))
+            estimates.append(self._settle(frame_adapter, output, output.start + step))
+        estimates.append(self._settle(frame_adapter, self._previous, frame_count))
         return TrackEstimate.concatenate(estimates, self._settled_count, self._user_count)
 
     @property
@@ -185,7 +185,7 @@ class CoTracker3StreamTrackingState(StreamTrackingState):
         return torch.cat([values, padding])
 
     def _settle(
-        self, model_frame: CoTracker3ModelFrame, output: CoTracker3WindowTracks, settled_until: int
+        self, frame_adapter: CoTracker3FrameAdapter, output: CoTracker3WindowTracks, settled_until: int
     ) -> TrackEstimate:
         start: int = self._settled_count
         end: int = min(settled_until, self._window.frame_count)
@@ -193,7 +193,7 @@ class CoTracker3StreamTrackingState(StreamTrackingState):
         rows: slice = slice(start - output.start, end - output.start)
         user_columns: Int64Array = np.flatnonzero(~self._is_support[: output.coordinates.shape[1]]).astype(np.int64)
         columns: torch.Tensor = torch.from_numpy(user_columns)
-        coordinates: Float64Array = model_frame.to_frame(output.coordinates[rows][:, columns].double().numpy())
+        coordinates: Float64Array = frame_adapter.to_frame(output.coordinates[rows][:, columns].double().numpy())
         scores: Float64Array = (
             (torch.sigmoid(output.visibility_logits[rows]) * torch.sigmoid(output.confidence_logits[rows]))[:, columns]
             .double()

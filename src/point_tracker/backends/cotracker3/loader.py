@@ -8,12 +8,12 @@ from inference_engine import ModelRuntime, OnnxModelSource
 
 from ..loader import BackendLoader
 from ..stream_replay import StreamReplayVideoTrackingModel
-from ..stream_state import StreamTrackingState
+from ..stream_tracker import StreamTracker
 from ..video_model import VideoTrackingModel
 from .checkpoint_configuration import CoTracker3CheckpointConfiguration
 from .model_runtimes import CoTracker3ModelRuntimes
 from .parameters import CoTracker3Parameters
-from .stream_state import CoTracker3StreamTrackingState
+from .stream_tracker import CoTracker3StreamTracker
 from .video_model import CoTracker3VideoTrackingModel
 
 if TYPE_CHECKING:
@@ -72,7 +72,7 @@ class CoTracker3BackendLoader(BackendLoader[CoTracker3Parameters, CoTracker3Chec
         self,
         configuration: CoTracker3CheckpointConfiguration,
         runtimes: Mapping[str, ModelRuntime],
-    ) -> tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]:
+    ) -> tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]:
         """
         Build the offline model, or the streams and their replay over videos.
 
@@ -85,7 +85,7 @@ class CoTracker3BackendLoader(BackendLoader[CoTracker3Parameters, CoTracker3Chec
 
         Returns
         -------
-        tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]
+        tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]
             The offline model alone, or the replay of streams and what opens one.
 
         Raises
@@ -101,14 +101,14 @@ class CoTracker3BackendLoader(BackendLoader[CoTracker3Parameters, CoTracker3Chec
                 models, configuration, support_grid_size, self._execution.batch_size
             )
             return video_model, None
-        open_stream: Callable[[], StreamTrackingState] = partial(
-            CoTracker3StreamTrackingState,
+        open_stream: Callable[[], StreamTracker] = partial(
+            CoTracker3StreamTracker,
             models,
             configuration,
             self._support_grid_size(self.ONLINE_SUPPORT_GRID_SIZE),
         )
         return (
-            StreamReplayVideoTrackingModel(open_stream, CoTracker3StreamTrackingState.VISIBILITY_THRESHOLD),
+            StreamReplayVideoTrackingModel(open_stream, CoTracker3StreamTracker.VISIBILITY_THRESHOLD),
             open_stream,
         )
 

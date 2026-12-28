@@ -3,14 +3,14 @@ from dataclasses import dataclass
 import numpy as np
 from array_type import BoolArray, Float64Array
 from geometry import Box2D, Box2DFormat
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from ..grid_layout import GridLayout
-from ..point_query import PointQuery
+from ..point_selector import PointSelector
 
 
 @dataclass(frozen=True)
-class GridPointQuery(PointQuery):
+class GridPointSelector(PointSelector):
     """
     Points on a regular grid over the frame, optionally only those inside a box, e.g. a detected object.
 
@@ -26,9 +26,11 @@ class GridPointQuery(PointQuery):
     region: Box2D | None = None
 
     @classmethod
-    def with_spacing(cls, spacing: float, margin: float | None = None, region: Box2D | None = None) -> "GridPointQuery":
+    def with_spacing(
+        cls, spacing: float, margin: float | None = None, region: Box2D | None = None
+    ) -> "GridPointSelector":
         """
-        Build a grid query from its spacing.
+        Build a grid selector from its spacing.
 
         Parameters
         ----------
@@ -41,8 +43,8 @@ class GridPointQuery(PointQuery):
 
         Returns
         -------
-        GridPointQuery
-            Grid query.
+        GridPointSelector
+            Grid selector.
         """
         return cls(layout=GridLayout(spacing=spacing, margin=margin), region=region)
 

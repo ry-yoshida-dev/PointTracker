@@ -4,13 +4,13 @@ import numpy as np
 import torch
 import torch.nn.functional as functional
 from array_type import Float64Array
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from ...frames import VideoFrames
 from ...queries import QueryPoints
 from ..estimate import TrackEstimate
 from ..tapir_logits import TapirLogits
-from ..tapnet_model_frame import TapnetModelFrame
+from ..tapnet_frame_adapter import TapnetFrameAdapter
 from ..video_model import VideoTrackingModel
 from .feature_levels import TapirFeatureLevels
 from .model_runtimes import TapirModelRuntimes
@@ -68,15 +68,15 @@ class TapirVideoTrackingModel(VideoTrackingModel):
         """
         if not len(queries):
             return TrackEstimate.untracked(0, len(frames), 0)
-        model_frame: TapnetModelFrame = TapnetModelFrame(
+        frame_adapter: TapnetFrameAdapter = TapnetFrameAdapter(
             image_size=frames.image_size, model_size=self.model_size, coordinate_size=self.model_size
         )
-        model_frames: torch.Tensor = model_frame.prepare(frames)
+        model_frames: torch.Tensor = frame_adapter.prepare(frames)
         features: dict[ImageSize, tuple[torch.Tensor, torch.Tensor]] = {
             size: self.models.encode(size, self._resized(model_frames, size), self.frame_batch_size)
             for size in self.levels.distinct
         }
-        model_coordinates: Float64Array = model_frame.to_model(queries.coordinates)
+        model_coordinates: Float64Array = frame_adapter.to_model(queries.coordinates)
         query_points: torch.Tensor = torch.from_numpy(
             np.column_stack([queries.frame_indices, model_coordinates[:, 1], model_coordinates[:, 0]])
         ).float()
@@ -90,7 +90,7 @@ class TapirVideoTrackingModel(VideoTrackingModel):
         )
         return TrackEstimate(
             first_frame_index=0,
-            coordinates=model_frame.to_frame(tracks),
+            coordinates=frame_adapter.to_frame(tracks),
             visibility_scores=scores,
         )
 

@@ -1,10 +1,10 @@
 from .backend import TrackerBackend
 from .estimate import TrackEstimate
-from .stream_state import StreamTrackingState
+from .stream_tracker import StreamTracker
 from .video_model import VideoTrackingModel
 
 __all__ = [
-    "StreamTrackingState",
+    "StreamTracker",
     "TrackEstimate",
     "TrackerBackend",
     "VideoTrackingModel",

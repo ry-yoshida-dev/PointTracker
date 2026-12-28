@@ -4,12 +4,12 @@ import numpy as np
 import pytest
 import torch
 from array_type import Float64Array, UInt8Array
-from image_size import ImageSize
+from image_tools import ImageSize
 
-from point_tracker import StreamTrackingState, TrackEstimate, VideoFrames
+from point_tracker import StreamTracker, TrackEstimate, VideoFrames
 from point_tracker.backends.stream_replay import StreamReplayVideoTrackingModel
-from point_tracker.backends.tapnet_model_frame import TapnetModelFrame
-from point_tracker.backends.tapnext.stream_state import TapNextStreamTrackingState
+from point_tracker.backends.tapnet_frame_adapter import TapnetFrameAdapter
+from point_tracker.backends.tapnext.stream_tracker import TapNextStreamTracker
 from point_tracker.backends.tapnext.video_model import TapNextVideoTrackingModel
 from point_tracker.queries import QueryPoints
 
@@ -24,28 +24,28 @@ def queries_of(frames: list[int], coordinates: list[tuple[float, float]]) -> Que
     return QueryPoints(frame_indices=np.array(frames, dtype=np.int64), coordinates=np.array(coordinates))
 
 
-def test_model_frame_maps_pixel_centers_to_half_pixels() -> None:
-    model_frame: TapnetModelFrame = TapnetModelFrame(
+def test_frame_adapter_maps_pixel_centers_to_half_pixels() -> None:
+    frame_adapter: TapnetFrameAdapter = TapnetFrameAdapter(
         image_size=ImageSize(width=64, height=32),
         model_size=IMAGE_SIZE,
         coordinate_size=ImageSize(width=256, height=128),
     )
     coordinates: Float64Array = np.array([[0.0, 0.0], [63.0, 31.0]])
 
-    model: Float64Array = model_frame.to_model(coordinates)
+    model: Float64Array = frame_adapter.to_model(coordinates)
 
     np.testing.assert_allclose(model, [[2.0, 2.0], [254.0, 126.0]])
-    np.testing.assert_allclose(model_frame.to_frame(model), coordinates)
+    np.testing.assert_allclose(frame_adapter.to_frame(model), coordinates)
 
 
-def test_model_frame_scales_values_to_minus_one_one() -> None:
+def test_frame_adapter_scales_values_to_minus_one_one() -> None:
     pixels: UInt8Array = np.full((1, 8, 8, 3), 255, dtype=np.uint8)
     pixels[0, :, :4] = 0
-    model_frame: TapnetModelFrame = TapnetModelFrame(
+    frame_adapter: TapnetFrameAdapter = TapnetFrameAdapter(
         image_size=ImageSize(width=8, height=8), model_size=IMAGE_SIZE, coordinate_size=IMAGE_SIZE
     )
 
-    resized: torch.Tensor = model_frame.prepare(VideoFrames(pixels=pixels))
+    resized: torch.Tensor = frame_adapter.prepare(VideoFrames(pixels=pixels))
 
     assert resized.shape == (1, 3, SIZE, SIZE)
     assert float(resized.min()) == -1.0 and float(resized.max()) == 1.0
@@ -69,18 +69,18 @@ def test_tapir_averages_refinement_levels_over_point_batches(point_batch_size: i
 
 @pytest.mark.parametrize("point_batch_size", [1, 4])
 def test_causal_tapir_tracks_points_from_the_frame_they_join(point_batch_size: int) -> None:
-    state: StreamTrackingState = StubCausalTapir().open_stream(point_batch_size)
+    tracker: StreamTracker = StubCausalTapir().open_stream(point_batch_size)
     frame: UInt8Array = np.zeros((SIZE, SIZE, 3), dtype=np.uint8)
 
-    first: TrackEstimate = state.push(frame, np.array([[3.0, 4.0]]))
-    state.push(frame, np.zeros((0, 2)))
-    third: TrackEstimate = state.push(frame, np.array([[10.0, 20.0], [1.0, 1.0]]))
-    fourth: TrackEstimate = state.push(frame, np.zeros((0, 2)))
+    first: TrackEstimate = tracker.push(frame, np.array([[3.0, 4.0]]))
+    tracker.push(frame, np.zeros((0, 2)))
+    third: TrackEstimate = tracker.push(frame, np.array([[10.0, 20.0], [1.0, 1.0]]))
+    fourth: TrackEstimate = tracker.push(frame, np.zeros((0, 2)))
 
     np.testing.assert_allclose(first.coordinates[0], [[3.0, 4.0]], atol=1e-5)
     np.testing.assert_allclose(third.coordinates[0], [[5.0, 6.0], [10.0, 20.0], [1.0, 1.0]], atol=1e-5)
     np.testing.assert_allclose(fourth.coordinates[0], [[6.0, 7.0], [11.0, 21.0], [2.0, 2.0]], atol=1e-5)
-    assert fourth.first_frame_index == 3 and state.finish().frame_count == 0
+    assert fourth.first_frame_index == 3 and tracker.finish().frame_count == 0
 
 
 def test_causal_tapir_replay_fills_frames_before_the_query() -> None:
@@ -123,14 +123,14 @@ def test_tapnext_forward_tracks_from_the_query_frame_without_a_backward_run() ->
 
 def test_tapnext_stream_adds_points_on_their_frame() -> None:
     stub: StubTapNext = StubTapNext()
-    state: StreamTrackingState = TapNextStreamTrackingState(
+    tracker: StreamTracker = TapNextStreamTracker(
         stub.runtimes(), StubTapNext.CONFIGURATION, is_certainty_weighted=False
     )
     frame: UInt8Array = np.zeros((SIZE, SIZE, 3), dtype=np.uint8)
 
-    empty: TrackEstimate = state.push(frame, np.zeros((0, 2)))
-    state.push(frame, np.array([[3.0, 4.0]]))
-    last: TrackEstimate = state.push(frame, np.array([[10.0, 20.0]]))
+    empty: TrackEstimate = tracker.push(frame, np.zeros((0, 2)))
+    tracker.push(frame, np.array([[3.0, 4.0]]))
+    last: TrackEstimate = tracker.push(frame, np.array([[10.0, 20.0]]))
 
     assert empty.point_count == 0
     np.testing.assert_allclose(last.coordinates[0], [[4.0, 5.0], [10.0, 20.0]], atol=1e-5)

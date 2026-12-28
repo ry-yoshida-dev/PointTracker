@@ -45,13 +45,13 @@ Track a grid through a video, offline:
 ```python
 from model_downloader import WeightsSettings
 
-from point_tracker import GridPointQuery, PointTrackerSettings, TrackerBackend, TrackerLoader
+from point_tracker import GridPointSelector, PointTrackerSettings, TrackerBackend, TrackerLoader
 
 settings = PointTrackerSettings(
     backend=TrackerBackend.COTRACKER3, weights=WeightsSettings(name="cotracker3-scaled-offline")
 )
 tracker = TrackerLoader.load(settings)
-tracks = tracker.track(frames, GridPointQuery.with_spacing(16.0))
+tracks = tracker.track(frames, GridPointSelector.with_spacing(16.0))
 for frame in tracks:
     points = frame.to_points(is_visible_only=True)
 ```
@@ -61,11 +61,11 @@ Add points on several frames of one video:
 ```python
 from image_container import BinaryImage
 
-from point_tracker import CoordinatesPointQuery, MaskPointQuery
+from point_tracker import CoordinatesPointSelector, MaskPointSelector
 
 session = tracker.start_session(frames)
-session.add_points(0, CoordinatesPointQuery.from_coordinates([(120.0, 80.0), (300.5, 210.0)]))
-object_ids = session.add_points(40, MaskPointQuery.with_spacing(BinaryImage(value=object_mask), 8.0))
+session.add_points(0, CoordinatesPointSelector.from_coordinates([(120.0, 80.0), (300.5, 210.0)]))
+object_ids = session.add_points(40, MaskPointSelector.with_spacing(BinaryImage(value=object_mask), 8.0))
 tracks = session.track()  # is_bidirectional=False leaves the frames before each query frame out
 object_tracks = tracks.select(object_ids)
 ```
@@ -78,7 +78,7 @@ settings = PointTrackerSettings(
 )
 tracker = TrackerLoader.load(settings)
 stream = tracker.start_stream()
-stream.push(first_frame, GridPointQuery.with_spacing(24.0))
+stream.push(first_frame, GridPointSelector.with_spacing(24.0))
 for frame in camera:
     for settled in stream.push(frame):
         print(settled.frame_index, settled.visible().coordinates)
@@ -91,7 +91,7 @@ frame `push` and `finish` return:
 ```python
 from point_tracker import PointTracks
 
-settled = [*stream.push(first_frame, GridPointQuery.with_spacing(24.0))]
+settled = [*stream.push(first_frame, GridPointSelector.with_spacing(24.0))]
 for frame in camera:
     settled.extend(stream.push(frame))
 settled.extend(stream.finish())

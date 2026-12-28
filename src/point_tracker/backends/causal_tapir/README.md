@@ -14,4 +14,4 @@ Offline tracking replays the stream.
 | [checkpoint_configuration.py](./checkpoint_configuration.py) | `CausalTapirCheckpointConfiguration`: model size, iterations and history shape of a checkpoint, saved with its exports. |
 | [model_runtimes.py](./model_runtimes.py) | `CausalTapirModelRuntimes`: names the models of a checkpoint and calls the query encoder and the step of one frame. |
 | [history.py](./history.py) | `CausalTapirPointHistory`: features and convolution history kept of each point between frames. |
-| [stream_state.py](./stream_state.py) | `CausalTapirStreamTrackingState`: one stream, with one step per frame over every point. |
+| [stream_tracker.py](./stream_tracker.py) | `CausalTapirStreamTracker`: one stream, with one step per frame over every point. |

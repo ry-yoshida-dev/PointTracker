@@ -1,7 +1,7 @@
 from typing import ClassVar
 
 import torch
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from ..model_runtimes import ModelRuntimes
 from ..tapir_logits import TapirLogits

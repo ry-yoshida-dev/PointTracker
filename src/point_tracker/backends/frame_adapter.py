@@ -4,15 +4,15 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 from array_type import Float64Array
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from ..frames import VideoFrames
 
 
 @dataclass(frozen=True)
-class ModelFrame(ABC):
+class FrameAdapter(ABC):
     """
-    How frames of one size enter a model: resized to the size the model takes, with coordinates mapped both ways.
+    Resizes frames of one size to the size a model takes, and maps coordinates both ways.
 
     Coordinates on both sides are pixel coordinates; each implementation follows the resizing and pixel convention of
     one model family.
@@ -87,6 +87,6 @@ class ModelFrame(ABC):
                 f"frames must be {self.image_size.width}x{self.image_size.height}. "
                 + f"got {frames.image_size.width}x{frames.image_size.height}"
             )
-        # HostUpload.view keeps the zero stride of the first axis of `frame[None]`, for which PyTorch picks another CPU
-        # convolution, so streams would differ from earlier versions in the last bits.
+        # HostUploader.view keeps the zero stride of the first axis of `frame[None]`, for which PyTorch picks another
+        # CPU convolution, so streams would differ from earlier versions in the last bits.
         return torch.from_numpy(np.require(frames.pixels, requirements=["C", "W"])).permute(0, 3, 1, 2).float()

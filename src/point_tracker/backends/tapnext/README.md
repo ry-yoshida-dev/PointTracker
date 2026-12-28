@@ -18,4 +18,4 @@ also accept points added after the first frame, which the authors' model cannot 
 | [recurrent_state.py](./recurrent_state.py) | `TapNextRecurrentState`: the state carried between frames, growing with new queries. |
 | [recurrent_run.py](./recurrent_run.py) | `TapNextRecurrentRun`: one run over consecutive frames, holding queries and state. |
 | [video_model.py](./video_model.py) | `TapNextVideoTrackingModel`: tracks a whole video as the authors evaluate it. |
-| [stream_state.py](./stream_state.py) | `TapNextStreamTrackingState`: one stream, with one step per frame. |
+| [stream_tracker.py](./stream_tracker.py) | `TapNextStreamTracker`: one stream, with one step per frame. |

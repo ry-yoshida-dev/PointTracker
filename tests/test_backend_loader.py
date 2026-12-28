@@ -10,7 +10,7 @@ from model_downloader import ModelDownloader, WeightsSettings
 
 from point_tracker import (
     TRACKER_WEIGHTS,
-    CoordinatesPointQuery,
+    CoordinatesPointSelector,
     PointTrackerSettings,
     PointTracks,
     TrackerBackend,
@@ -50,8 +50,8 @@ def checkpoint_settings(tmp_path: Path) -> PointTrackerSettings:
 def test_onnx_export_tracks_like_pytorch(
     checkpoint_settings: PointTrackerSettings, frames: VideoFrames, tmp_path: Path
 ) -> None:
-    query: CoordinatesPointQuery = CoordinatesPointQuery.from_coordinates([(10.0, 10.0)])
-    expected: PointTracks = TrackerLoader.load(checkpoint_settings).track(frames, query, frame_index=2)
+    selector: CoordinatesPointSelector = CoordinatesPointSelector.from_coordinates([(10.0, 10.0)])
+    expected: PointTracks = TrackerLoader.load(checkpoint_settings).track(frames, selector, frame_index=2)
     export_directory: Path = tmp_path / "export"
     TrackerExporter.export(checkpoint_settings, export_directory)
     manifest: TrackerExportManifest = TrackerExportManifest.read(export_directory)
@@ -62,7 +62,7 @@ def test_onnx_export_tracks_like_pytorch(
         weights=WeightsSettings(name=str(export_directory)),
         execution=RuntimeSettings(runtime=RuntimeKind.ONNX),
     )
-    actual: PointTracks = TrackerLoader.load(onnx_settings).track(frames, query, frame_index=2)
+    actual: PointTracks = TrackerLoader.load(onnx_settings).track(frames, selector, frame_index=2)
     np.testing.assert_allclose(actual.coordinates, expected.coordinates, atol=1e-6)
     np.testing.assert_allclose(actual.visibility_scores, 0.75)
 

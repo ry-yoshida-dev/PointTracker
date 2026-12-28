@@ -9,7 +9,7 @@ from model_downloader import DownloadedModel, ModelDownloader
 from .export import TrackerExportManifest
 from .settings import PointTrackerSettings
 from .tracker import PointTracker
-from .weights import TRACKER_WEIGHTS, CheckpointFile
+from .weights import TRACKER_WEIGHTS, CheckpointResolver
 
 if TYPE_CHECKING:
     from .backends.backend import AnyBackendLoader
@@ -65,7 +65,7 @@ class TrackerLoader:
         backend_loader: AnyBackendLoader = settings.backend.loader(settings.parameters, settings.execution)
         match settings.execution.runtime:
             case RuntimeKind.PYTORCH:
-                checkpoint: DownloadedModel = CheckpointFile.resolve(settings.weights, downloader)
+                checkpoint: DownloadedModel = CheckpointResolver.resolve(settings.weights, downloader)
                 video_model, open_stream = backend_loader.load_checkpoint(checkpoint.path)
                 return PointTracker(settings, video_model, checkpoint.license, open_stream)
             case RuntimeKind.ONNX | RuntimeKind.TRITON:

@@ -2,15 +2,15 @@ import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
 
 from point_tracker import (
-    StreamTrackingState,
+    StreamTracker,
     TrackEstimate,
 )
 
 from .motion import DRIFT, SCORE
 
 
-class DelayedDriftingState(StreamTrackingState):
-    """Streaming state that settles each frame only after ``delay`` later frames."""
+class DelayedDriftingStreamTracker(StreamTracker):
+    """Stream tracker that settles each frame only after ``delay`` later frames."""
 
     def __init__(self, delay: int) -> None:
         self._delay: int = delay

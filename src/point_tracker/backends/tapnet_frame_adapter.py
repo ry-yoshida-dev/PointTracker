@@ -4,16 +4,16 @@ import numpy as np
 import torch
 import torch.nn.functional as functional
 from array_type import Float64Array
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from ..frames import VideoFrames
-from .model_frame import ModelFrame
+from .frame_adapter import FrameAdapter
 
 
 @dataclass(frozen=True)
-class TapnetModelFrame(ModelFrame):
+class TapnetFrameAdapter(FrameAdapter):
     """
-    Frames resized for the tapnet models (TAPIR, causal TAPIR, TAPNext), values scaled to ``[-1, 1]``.
+    Resizes frames for the tapnet models (TAPIR, causal TAPIR, TAPNext), with values scaled to ``[-1, 1]``.
 
     Frames are resized bilinearly, antialiased when shrinking as the authors' demos resize videos before the model.
     The models place pixel centers at ``+0.5`` while this package places them on integers, and give coordinates in a

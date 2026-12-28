@@ -5,19 +5,19 @@ import numpy as np
 import torch
 import torch.nn.functional as functional
 from array_type import Float64Array
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from ...frames import VideoFrames
-from ..model_frame import ModelFrame
+from ..frame_adapter import FrameAdapter
 
 if TYPE_CHECKING:
     from alltracker.graphs import FramePadding
 
 
 @dataclass(frozen=True)
-class AllTrackerModelFrame(ModelFrame):
+class AllTrackerFrameAdapter(FrameAdapter):
     """
-    Frames resized and padded as AllTracker takes them, values kept in ``[0, 255]``.
+    Resizes and pads frames as AllTracker takes them, values kept in ``[0, 255]``.
 
     Frames are resized bilinearly without aligned corners, keeping pixel centers on integers in both, so a frame
     coordinate ``x`` becomes ``(x + 0.5) * model / frame - 0.5``; then they are padded by replicating their borders,
@@ -35,7 +35,7 @@ class AllTrackerModelFrame(ModelFrame):
     padding: "FramePadding"
 
     @classmethod
-    def for_frames(cls, image_size: ImageSize, model_size: ImageSize | None) -> "AllTrackerModelFrame":
+    def for_frames(cls, image_size: ImageSize, model_size: ImageSize | None) -> "AllTrackerFrameAdapter":
         """
         Plan the resizing and padding of frames of one size.
 
@@ -49,7 +49,7 @@ class AllTrackerModelFrame(ModelFrame):
 
         Returns
         -------
-        AllTrackerModelFrame
+        AllTrackerFrameAdapter
             The plan.
 
         Raises

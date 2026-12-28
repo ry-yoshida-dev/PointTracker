@@ -1,10 +1,10 @@
 import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from .backends import TrackEstimate, VideoTrackingModel
 from .frames import VideoFrames
-from .queries import PointQuery, QueryPoints
+from .queries import PointSelector, QueryPoints
 from .results import PointTracks
 
 
@@ -85,30 +85,30 @@ class TrackingSession:
         """
         return np.array(self._point_ids, dtype=np.int64)
 
-    def add_points(self, frame_index: int, query: PointQuery) -> Int64Array:
+    def add_points(self, frame_index: int, selector: PointSelector) -> Int64Array:
         """
-        Add the points of a query on one frame.
+        Add the points a selector gives on one frame.
 
         Parameters
         ----------
         frame_index : int
-            Index of the frame the query is drawn on.
-        query : PointQuery
+            Index of the frame the points are selected on.
+        selector : PointSelector
             Points to track.
 
         Returns
         -------
         Int64Array
-            Identifiers given to the new points, in the order of the query; empty if it selects none.
+            Identifiers given to the new points, in the order of the selector; empty if it selects none.
 
         Raises
         ------
         ValueError
-            If the frame index is out of range or the query does not fit the frames.
+            If the frame index is out of range or the selector does not fit the frames.
         """
         if not 0 <= frame_index < self.frame_count:
             raise ValueError(f"frame_index must be in [0, {self.frame_count}). got {frame_index}")
-        coordinates: Float64Array = query.resolve(self.image_size)
+        coordinates: Float64Array = selector.resolve(self.image_size)
         new_ids: Int64Array = np.arange(self._next_point_id, self._next_point_id + len(coordinates), dtype=np.int64)
         self._next_point_id += len(coordinates)
         self._point_ids.extend(int(point_id) for point_id in new_ids)

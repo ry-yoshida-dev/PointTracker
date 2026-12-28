@@ -25,7 +25,7 @@ from model_downloader import (
 )
 
 from point_tracker import TRACKER_WEIGHTS
-from point_tracker.weights import CheckpointFile
+from point_tracker.weights import CheckpointResolver
 
 from .code_on_load import CodeOnLoad
 from .stub_hub import StubHub
@@ -79,13 +79,13 @@ def test_catalog_checkpoint_is_downloaded_as_declared(
         )
 
     monkeypatch.setattr(ModelDownloader, "download", download)
-    CheckpointFile.resolve(WeightsSettings(name=name), ModelDownloader())
+    CheckpointResolver.resolve(WeightsSettings(name=name), ModelDownloader())
     assert requested == [TRACKER_WEIGHTS.get(CATALOG_NAME)]
 
 
 def test_catalog_checkpoint_of_other_content_is_refused(hub: StubHub, tmp_path: Path) -> None:
     with pytest.raises(DownloadError) as raised:
-        CheckpointFile.resolve(WeightsSettings(name=CATALOG_PATH), downloader(tmp_path))
+        CheckpointResolver.resolve(WeightsSettings(name=CATALOG_PATH), downloader(tmp_path))
     assert any("local copy" in note for note in raised.value.__notes__)
     assert {revision for *_, revision in hub.requests} == {"bf55ea50d4390e1820a267f131cd6587240fb2c5"}
 
@@ -96,21 +96,21 @@ def test_catalog_checkpoint_declares_its_own_license(hub: StubHub, tmp_path: Pat
         WeightsSettings(name=CATALOG_PATH, revision="main"),
     ):
         with pytest.raises(ValueError):
-            CheckpointFile.resolve(settings, downloader(tmp_path))
+            CheckpointResolver.resolve(settings, downloader(tmp_path))
     with pytest.raises(UseRestrictionError, match="CC BY-NC"):
-        CheckpointFile.resolve(WeightsSettings(name=CATALOG_PATH), downloader(tmp_path, COMMERCIAL))
+        CheckpointResolver.resolve(WeightsSettings(name=CATALOG_PATH), downloader(tmp_path, COMMERCIAL))
     assert not hub.requests
 
 
 def test_other_hub_file_keeps_loading_without_settings(hub: StubHub, tmp_path: Path) -> None:
-    model: DownloadedModel = CheckpointFile.resolve(WeightsSettings(name=OTHER_PATH), downloader(tmp_path))
+    model: DownloadedModel = CheckpointResolver.resolve(WeightsSettings(name=OTHER_PATH), downloader(tmp_path))
 
     assert model.path == hub.file and model.license == UNDECLARED_LICENSE
     assert set(hub.requests) == {("Someone/Trackers", "folder/My Model.pth", "main")}
 
 
 def test_other_hub_file_comes_from_the_revision(hub: StubHub, tmp_path: Path) -> None:
-    CheckpointFile.resolve(WeightsSettings(name=OTHER_PATH, revision="v2"), downloader(tmp_path))
+    CheckpointResolver.resolve(WeightsSettings(name=OTHER_PATH, revision="v2"), downloader(tmp_path))
 
     assert {revision for *_, revision in hub.requests} == {"v2"}
 
@@ -118,16 +118,16 @@ def test_other_hub_file_comes_from_the_revision(hub: StubHub, tmp_path: Path) ->
 @pytest.mark.parametrize("name", [CATALOG_NAME, OTHER_PATH])
 def test_option_of_transformers_checkpoints_is_refused(hub: StubHub, tmp_path: Path, name: str) -> None:
     with pytest.raises(ValueError, match="is_pickle_allowed"):
-        CheckpointFile.resolve(WeightsSettings(name=name, is_pickle_allowed=True), downloader(tmp_path))
+        CheckpointResolver.resolve(WeightsSettings(name=name, is_pickle_allowed=True), downloader(tmp_path))
     assert not hub.requests
 
 
 def test_other_hub_file_is_checked_as_undeclared_or_by_its_license(hub: StubHub, tmp_path: Path) -> None:
     with pytest.raises(UseRestrictionError) as raised:
-        CheckpointFile.resolve(WeightsSettings(name=OTHER_PATH), downloader(tmp_path, COMMERCIAL))
+        CheckpointResolver.resolve(WeightsSettings(name=OTHER_PATH), downloader(tmp_path, COMMERCIAL))
     assert raised.value.assessment.licenses == frozenset({UNDECLARED_LICENSE})
     assert not hub.requests
-    model: DownloadedModel = CheckpointFile.resolve(
+    model: DownloadedModel = CheckpointResolver.resolve(
         WeightsSettings(name=OTHER_PATH, license=License.MIT), downloader(tmp_path, COMMERCIAL)
     )
     assert model.license is License.MIT
@@ -137,12 +137,12 @@ def test_other_hub_file_running_code_is_refused(hub: StubHub, tmp_path: Path) ->
     torch.save({"weight": CodeOnLoad()}, hub.file)
 
     with pytest.raises(UnsafePickleError, match="print") as raised:
-        CheckpointFile.resolve(WeightsSettings(name=OTHER_PATH), downloader(tmp_path))
+        CheckpointResolver.resolve(WeightsSettings(name=OTHER_PATH), downloader(tmp_path))
     assert any("pickle_scanner" in note for note in raised.value.__notes__)
 
 
 def test_local_file_is_used_as_is(hub: StubHub, tmp_path: Path) -> None:
-    model: DownloadedModel = CheckpointFile.resolve(WeightsSettings(name=str(hub.file)), downloader(tmp_path))
+    model: DownloadedModel = CheckpointResolver.resolve(WeightsSettings(name=str(hub.file)), downloader(tmp_path))
 
     assert model.path == hub.file and model.weights is None
     assert not hub.requests
@@ -154,7 +154,7 @@ def test_local_file_goes_before_the_hub(hub: StubHub, tmp_path: Path, monkeypatc
     local.write_bytes(b"")
     monkeypatch.chdir(tmp_path)
 
-    model: DownloadedModel = CheckpointFile.resolve(
+    model: DownloadedModel = CheckpointResolver.resolve(
         WeightsSettings(name=CATALOG_PATH, license=License.MIT), downloader(tmp_path)
     )
     assert model.path.samefile(local)
@@ -164,7 +164,7 @@ def test_local_file_goes_before_the_hub(hub: StubHub, tmp_path: Path, monkeypatc
 @pytest.mark.parametrize("name", ["missing.pth", "owner/missing.pth", "/missing/folder/file.pth"])
 def test_missing_file_is_rejected(name: str) -> None:
     with pytest.raises(FileNotFoundError, match="neither a local file"):
-        CheckpointFile.resolve(WeightsSettings(name=name), ModelDownloader())
+        CheckpointResolver.resolve(WeightsSettings(name=name), ModelDownloader())
 
 
 @pytest.mark.parametrize("weights", TRACKER_WEIGHTS, ids=lambda weights: weights.name)

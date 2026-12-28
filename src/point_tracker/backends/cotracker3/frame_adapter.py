@@ -6,13 +6,13 @@ import torch.nn.functional as functional
 from array_type import Float64Array
 
 from ...frames import VideoFrames
-from ..model_frame import ModelFrame
+from ..frame_adapter import FrameAdapter
 
 
 @dataclass(frozen=True)
-class CoTracker3ModelFrame(ModelFrame):
+class CoTracker3FrameAdapter(FrameAdapter):
     """
-    Frames resized as CoTracker3 resizes them: bilinearly with aligned corners, values kept in ``[0, 255]``.
+    Resizes frames as CoTracker3 resizes them: bilinearly with aligned corners, values kept in ``[0, 255]``.
 
     The centers of the corner pixels keep their place, so a coordinate scales by ``(model - 1) / (frame - 1)``.
     """

@@ -4,17 +4,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 import torch
-from image_size import ImageSize
+from image_tools import ImageSize
 from inference_engine import ModelRuntime, OnnxModelSource
 
 from ..loader import BackendLoader
 from ..stream_replay import StreamReplayVideoTrackingModel
-from ..stream_state import StreamTrackingState
+from ..stream_tracker import StreamTracker
 from ..tapir_parameters import TapirParameters
 from ..video_model import VideoTrackingModel
 from .checkpoint_configuration import CausalTapirCheckpointConfiguration
 from .model_runtimes import CausalTapirModelRuntimes
-from .stream_state import CausalTapirStreamTrackingState
+from .stream_tracker import CausalTapirStreamTracker
 
 if TYPE_CHECKING:
     from tapnet.graphs.tapir import CausalTapirGraphs
@@ -77,7 +77,7 @@ class CausalTapirBackendLoader(BackendLoader[TapirParameters, CausalTapirCheckpo
         self,
         configuration: CausalTapirCheckpointConfiguration,
         runtimes: Mapping[str, ModelRuntime],
-    ) -> tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]:
+    ) -> tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]:
         """
         Build the streams and their replay over videos.
 
@@ -90,7 +90,7 @@ class CausalTapirBackendLoader(BackendLoader[TapirParameters, CausalTapirCheckpo
 
         Returns
         -------
-        tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]
+        tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]
             The replay of streams and what opens one.
 
         Raises
@@ -100,14 +100,14 @@ class CausalTapirBackendLoader(BackendLoader[TapirParameters, CausalTapirCheckpo
         """
         self._require_exported_model_size(self._parameters.model_size.size, configuration.model_size)
         self._require_exported_iteration_count(self._parameters.iteration_count, configuration.iteration_count)
-        open_stream: Callable[[], StreamTrackingState] = partial(
-            CausalTapirStreamTrackingState,
+        open_stream: Callable[[], StreamTracker] = partial(
+            CausalTapirStreamTracker,
             CausalTapirModelRuntimes(runtimes),
             configuration,
             self._parameters.point_batch_size,
         )
         return (
-            StreamReplayVideoTrackingModel(open_stream, CausalTapirStreamTrackingState.VISIBILITY_THRESHOLD),
+            StreamReplayVideoTrackingModel(open_stream, CausalTapirStreamTracker.VISIBILITY_THRESHOLD),
             open_stream,
         )
 

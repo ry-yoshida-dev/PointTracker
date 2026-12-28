@@ -1,19 +1,19 @@
 import numpy as np
 import torch
 from array_type import Float64Array, UInt8Array
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from ...frames import VideoFrames
 from ..estimate import TrackEstimate
-from ..stream_state import StreamTrackingState
+from ..stream_tracker import StreamTracker
 from .anchor_run import AllTrackerAnchorRun
 from .checkpoint_configuration import AllTrackerCheckpointConfiguration
-from .model_frame import AllTrackerModelFrame
+from .frame_adapter import AllTrackerFrameAdapter
 from .model_runtimes import AllTrackerModelRuntimes
 from .stream_anchor_run import AllTrackerStreamAnchorRun
 
 
-class AllTrackerStreamTrackingState(StreamTrackingState):
+class AllTrackerStreamTracker(StreamTracker):
     """
     AllTracker over a stream: the points of each query frame tracked forward from it, window by window.
 
@@ -44,7 +44,7 @@ class AllTrackerStreamTrackingState(StreamTrackingState):
         self._models: AllTrackerModelRuntimes = models
         self._configuration: AllTrackerCheckpointConfiguration = configuration
         self._model_size: ImageSize | None = model_size
-        self._model_frame: AllTrackerModelFrame | None = None
+        self._frame_adapter: AllTrackerFrameAdapter | None = None
         self._runs: list[AllTrackerStreamAnchorRun] = []
         self._frame_count: int = 0
         self._settled_count: int = 0
@@ -66,13 +66,13 @@ class AllTrackerStreamTrackingState(StreamTrackingState):
             Every point on the frames settled by this frame.
         """
         video: VideoFrames = VideoFrames(pixels=frame[None])
-        if self._model_frame is None:
-            self._model_frame = AllTrackerModelFrame.for_frames(video.image_size, self._model_size)
-        model_frame: AllTrackerModelFrame = self._model_frame
-        feature_map: torch.Tensor = self._models.encode(model_frame.prepare(video), 1)[0]
+        if self._frame_adapter is None:
+            self._frame_adapter = AllTrackerFrameAdapter.for_frames(video.image_size, self._model_size)
+        frame_adapter: AllTrackerFrameAdapter = self._frame_adapter
+        feature_map: torch.Tensor = self._models.encode(frame_adapter.prepare(video), 1)[0]
         if len(new_coordinates):
             run: AllTrackerAnchorRun = AllTrackerAnchorRun(
-                self._models, self._configuration, feature_map, model_frame.to_model(new_coordinates)
+                self._models, self._configuration, feature_map, frame_adapter.to_model(new_coordinates)
             )
             self._runs.append(AllTrackerStreamAnchorRun(run, self._frame_count))
         self._frame_count += 1
@@ -102,8 +102,8 @@ class AllTrackerStreamTrackingState(StreamTrackingState):
         start: int = self._settled_count
         self._settled_count = max(until, start)
         frame_count: int = self._settled_count - start
-        model_frame: AllTrackerModelFrame | None = self._model_frame
-        if model_frame is None or not frame_count or not self._runs:
+        frame_adapter: AllTrackerFrameAdapter | None = self._frame_adapter
+        if frame_adapter is None or not frame_count or not self._runs:
             return TrackEstimate.untracked(start, frame_count, self._point_count)
         coordinates: list[Float64Array] = []
         scores: list[Float64Array] = []
@@ -113,6 +113,6 @@ class AllTrackerStreamTrackingState(StreamTrackingState):
             scores.append(np.concatenate([values[1] for values in taken]))
         return TrackEstimate(
             first_frame_index=start,
-            coordinates=model_frame.to_frame(np.stack(coordinates)),
+            coordinates=frame_adapter.to_frame(np.stack(coordinates)),
             visibility_scores=np.stack(scores),
         )

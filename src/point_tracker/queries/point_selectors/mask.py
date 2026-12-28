@@ -3,14 +3,14 @@ from dataclasses import dataclass
 import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array
 from image_container import BinaryImage
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from ..grid_layout import GridLayout
-from ..point_query import PointQuery
+from ..point_selector import PointSelector
 
 
 @dataclass(frozen=True, eq=False)
-class MaskPointQuery(PointQuery):
+class MaskPointSelector(PointSelector):
     """
     Points of a regular grid that fall inside a mask, e.g. the mask of a segmented object.
 
@@ -26,9 +26,9 @@ class MaskPointQuery(PointQuery):
     layout: GridLayout
 
     @classmethod
-    def with_spacing(cls, mask: BinaryImage, spacing: float, margin: float | None = None) -> "MaskPointQuery":
+    def with_spacing(cls, mask: BinaryImage, spacing: float, margin: float | None = None) -> "MaskPointSelector":
         """
-        Build a mask query from the grid spacing.
+        Build a mask selector from the grid spacing.
 
         Parameters
         ----------
@@ -41,8 +41,8 @@ class MaskPointQuery(PointQuery):
 
         Returns
         -------
-        MaskPointQuery
-            Mask query.
+        MaskPointSelector
+            Mask selector.
         """
         return cls(mask=mask, layout=GridLayout(spacing=spacing, margin=margin))
 

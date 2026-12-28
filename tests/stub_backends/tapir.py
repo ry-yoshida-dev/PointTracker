@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 
 import torch
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from point_tracker.backends.tapir.feature_levels import TapirFeatureLevels
 from point_tracker.backends.tapir.model_runtimes import TapirModelRuntimes

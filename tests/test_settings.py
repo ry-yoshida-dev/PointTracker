@@ -4,7 +4,7 @@ import sys
 import pytest
 import torch
 from dataclass_initializer import DataclassInitializer
-from image_size import ImageSize
+from image_tools import ImageSize
 from inference_engine import RuntimeSettings
 from model_downloader import WeightsSettings
 

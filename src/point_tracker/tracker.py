@@ -3,9 +3,9 @@ from dataclasses import dataclass
 
 from license_kit import LicenseExpression
 
-from .backends import StreamTrackingState, VideoTrackingModel
+from .backends import StreamTracker, VideoTrackingModel
 from .frames import FrameInput, VideoFrames
-from .queries import PointQuery
+from .queries import PointSelector
 from .results import PointTracks
 from .session import TrackingSession
 from .settings import PointTrackerSettings
@@ -30,14 +30,14 @@ class PointTracker:
     license : LicenseExpression
         License of the weights with the terms of their training datasets; ``license_kit.UseAssessment.of`` lists what a
         use of them requires.
-    open_stream : Callable[[], StreamTrackingState] | None
-        Opens the state of a new stream; None for a backend or checkpoint that cannot stream.
+    open_stream : Callable[[], StreamTracker] | None
+        Opens the tracker of a new stream; None for a backend or checkpoint that cannot stream.
     """
 
     settings: PointTrackerSettings
     video_model: VideoTrackingModel
     license: LicenseExpression
-    open_stream: Callable[[], StreamTrackingState] | None = None
+    open_stream: Callable[[], StreamTracker] | None = None
 
     @property
     def is_streaming_supported(self) -> bool:
@@ -108,29 +108,29 @@ class PointTracker:
     def track(
         self,
         frames: Sequence[FrameInput] | VideoFrames,
-        query: PointQuery,
+        selector: PointSelector,
         frame_index: int = 0,
         is_bidirectional: bool = True,
     ) -> PointTracks:
         """
-        Track the points of one query through a whole video.
+        Track the points of one selector through a whole video.
 
         Parameters
         ----------
         frames : Sequence[FrameInput] | VideoFrames
             Frames of the video in order, all of one size.
-        query : PointQuery
+        selector : PointSelector
             Points to track.
         frame_index : int, optional
-            Frame the query is drawn on.
+            Frame the points are selected on.
         is_bidirectional : bool, optional
             Whether the points are tracked on every frame; False tracks them from ``frame_index`` on.
 
         Returns
         -------
         PointTracks
-            Tracks of the points, identified from 0 in query order.
+            Tracks of the points, identified from 0 in the order selected.
         """
         session: TrackingSession = self.start_session(frames)
-        session.add_points(frame_index, query)
+        session.add_points(frame_index, selector)
         return session.track(is_bidirectional)

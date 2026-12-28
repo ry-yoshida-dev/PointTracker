@@ -5,9 +5,9 @@ from array_type import Float64Array, UInt8Array
 from .estimate import TrackEstimate
 
 
-class StreamTrackingState(ABC):
+class StreamTracker(ABC):
     """
-    Tracking state of one stream of frames: the points added so far and the memory the model keeps of past frames.
+    Tracks points through one stream of frames, holding the points added so far and what the model keeps of past frames.
 
     Points are numbered in the order they were added. A model may need later frames before it settles the positions
     on a frame; ``push`` then returns the frames settled so far, which may be none, and ``finish`` the rest.

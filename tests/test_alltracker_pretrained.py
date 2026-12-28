@@ -15,7 +15,7 @@ from model_downloader import ModelDownloader, WeightsSettings
 from PIL import Image
 
 from point_tracker import (
-    CoordinatesPointQuery,
+    CoordinatesPointSelector,
     PointFrame,
     PointTracker,
     PointTrackerSettings,
@@ -26,7 +26,7 @@ from point_tracker import (
     TrackingStream,
     VideoFrames,
 )
-from point_tracker.weights import CheckpointFile
+from point_tracker.weights import CheckpointResolver
 
 from .sample_video import sample_video
 
@@ -45,7 +45,7 @@ SCORE_TOLERANCE: float = 1e-3
 
 
 def checkpoint_path() -> Path:
-    return CheckpointFile.resolve(WeightsSettings(name="aharley/alltracker/alltracker.pth"), ModelDownloader()).path
+    return CheckpointResolver.resolve(WeightsSettings(name="aharley/alltracker/alltracker.pth"), ModelDownloader()).path
 
 
 def upstream_tracks(
@@ -103,8 +103,8 @@ def test_offline_matches_the_authors_demo(video_path: Path) -> None:
     expected_late, late_scores = upstream_tracks(video, LATE_FRAME, LATE_POINTS)
 
     session: TrackingSession = load_tracker().start_session(video)
-    session.add_points(0, CoordinatesPointQuery.from_coordinates(POINTS))
-    session.add_points(LATE_FRAME, CoordinatesPointQuery.from_coordinates(LATE_POINTS))
+    session.add_points(0, CoordinatesPointSelector.from_coordinates(POINTS))
+    session.add_points(LATE_FRAME, CoordinatesPointSelector.from_coordinates(LATE_POINTS))
     tracks: PointTracks = session.track()
 
     np.testing.assert_allclose(
@@ -121,7 +121,7 @@ def test_stream_matches_the_authors_demo(video_path: Path) -> None:
 
     stream: TrackingStream = load_tracker().start_stream()
     settled: list[PointFrame] = list(
-        stream.push(Image.fromarray(video.pixels[0]), CoordinatesPointQuery.from_coordinates(POINTS))
+        stream.push(Image.fromarray(video.pixels[0]), CoordinatesPointSelector.from_coordinates(POINTS))
     )
     for pixels in video.pixels[1:]:
         settled.extend(stream.push(Image.fromarray(pixels)))

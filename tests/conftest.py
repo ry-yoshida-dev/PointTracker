@@ -9,7 +9,7 @@ from model_downloader import WeightsSettings
 
 from point_tracker import PointTracker, PointTrackerSettings, TrackerBackend, VideoFrames
 
-from .drifting import DelayedDriftingState, DriftingVideoTrackingModel
+from .drifting import DelayedDriftingStreamTracker, DriftingVideoTrackingModel
 
 RUN_SLOW_OPTION: str = "--run-slow"
 SLOW_MARKER: str = "slow"
@@ -47,7 +47,7 @@ def settings() -> PointTrackerSettings:
 @pytest.fixture
 def tracker(settings: PointTrackerSettings) -> PointTracker:
     return PointTracker(
-        settings, DriftingVideoTrackingModel(), UNDECLARED_LICENSE, partial(DelayedDriftingState, STREAM_DELAY)
+        settings, DriftingVideoTrackingModel(), UNDECLARED_LICENSE, partial(DelayedDriftingStreamTracker, STREAM_DELAY)
     )
 
 

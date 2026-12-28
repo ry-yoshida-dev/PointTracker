@@ -2,13 +2,13 @@ from dataclasses import dataclass
 
 import numpy as np
 from array_type import Float64Array
-from image_size import ImageSize
+from image_tools import ImageSize
 
 
 @dataclass(frozen=True)
 class GridLayout:
     """
-    Regular grid of points over a frame, shared by the grid, mask and dense queries.
+    Regular grid of points over a frame, shared by the grid, mask and dense selectors.
 
     Attributes
     ----------

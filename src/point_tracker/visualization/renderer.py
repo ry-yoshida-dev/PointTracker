@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
-from color import ID2IntColor, RgbIntType
+from color import IdColorAssigner, RgbIntType
 from image_drawing import Canvas, ChannelOrder, LineStyle, OpenCVDrawer, PointStyle
 
 from ..frames import FrameInput, VideoFrames
@@ -40,7 +40,7 @@ class TrackRenderer:
     trail_length: int = 10
     line_thickness: int = 1
     is_occluded_drawn: bool = False
-    _colors: ID2IntColor = field(default_factory=ID2IntColor, init=False, repr=False)
+    _colors: IdColorAssigner = field(default_factory=IdColorAssigner, init=False, repr=False)
 
     def __post_init__(self) -> None:
         if self.point_radius <= 0 or self.line_thickness <= 0:

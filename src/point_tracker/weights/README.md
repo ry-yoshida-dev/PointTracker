@@ -26,7 +26,7 @@ published in an Apache-2.0 repository without separate ones.
 | Component | Description |
 | --------- | ----------- |
 | [catalog.py](./catalog.py) | `TRACKER_WEIGHTS`: the catalog of the preset checkpoints. |
-| [checkpoint_file.py](./checkpoint_file.py) | `CheckpointFile`: finds the file `WeightsSettings` name, local, of the catalog or on the Hub, checking its use. |
+| [checkpoint_resolver.py](./checkpoint_resolver.py) | `CheckpointResolver`: finds the file `WeightsSettings` name, local, of the catalog or on the Hub, checking its use. |
 | [checkpoint_repository.py](./checkpoint_repository.py) | `CheckpointRepository`: a pinned Hub repository, declaring each of its checkpoints. |
 | [unestablished_training_data.py](./unestablished_training_data.py) | `UNESTABLISHED_TRAINING_DATA`: the terms of training data that is unpublished or that `license_kit` does not define. |
 | [tables/](./tables/README.md) | The checkpoints of each repository, with their sources. |

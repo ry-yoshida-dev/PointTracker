@@ -6,7 +6,7 @@ from inference_engine import OnnxExportSettings
 from model_downloader import DownloadedModel, ModelDownloader
 
 from ...settings import PointTrackerSettings
-from ...weights import CheckpointFile
+from ...weights import CheckpointResolver
 from ..manifest import TrackerExportManifest
 from .source import TrackerOnnxSource
 
@@ -65,7 +65,7 @@ class TrackerExporter:
         """
         settings.execution.check_exportable()
         backend_loader: AnyBackendLoader = settings.backend.loader(settings.parameters, settings.execution)
-        checkpoint: DownloadedModel = CheckpointFile.resolve(
+        checkpoint: DownloadedModel = CheckpointResolver.resolve(
             settings.weights, ModelDownloader() if model_downloader is None else model_downloader
         )
         configuration, models = backend_loader.read_checkpoint(checkpoint.path)

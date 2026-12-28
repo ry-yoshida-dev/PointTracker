@@ -4,16 +4,16 @@ from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 import torch
-from image_size import ImageSize
+from image_tools import ImageSize
 from inference_engine import ModelRuntime, OnnxModelSource
 
 from ..loader import BackendLoader
-from ..stream_state import StreamTrackingState
+from ..stream_tracker import StreamTracker
 from ..video_model import VideoTrackingModel
 from .checkpoint_configuration import TapNextCheckpointConfiguration
 from .model_runtimes import TapNextModelRuntimes
 from .parameters import TapNextParameters
-from .stream_state import TapNextStreamTrackingState
+from .stream_tracker import TapNextStreamTracker
 from .video_model import TapNextVideoTrackingModel
 
 if TYPE_CHECKING:
@@ -71,7 +71,7 @@ class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointCon
 
     def assemble(
         self, configuration: TapNextCheckpointConfiguration, runtimes: Mapping[str, ModelRuntime]
-    ) -> tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]:
+    ) -> tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]:
         """
         Build the offline model and the streams.
 
@@ -84,7 +84,7 @@ class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointCon
 
         Returns
         -------
-        tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]
+        tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]
             The offline model and what opens a stream.
 
         Raises
@@ -97,7 +97,7 @@ class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointCon
         is_weighted: bool = self._parameters.is_certainty_weighted
         return (
             TapNextVideoTrackingModel(models, configuration, is_weighted),
-            partial(TapNextStreamTrackingState, models, configuration, is_weighted),
+            partial(TapNextStreamTracker, models, configuration, is_weighted),
         )
 
     def _sources(self, graphs: "TapNextGraphs") -> dict[str, OnnxModelSource]:

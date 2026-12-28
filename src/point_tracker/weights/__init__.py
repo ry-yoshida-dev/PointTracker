@@ -1,4 +1,4 @@
 from .catalog import TRACKER_WEIGHTS
-from .checkpoint_file import CheckpointFile
+from .checkpoint_resolver import CheckpointResolver
 
-__all__ = ["TRACKER_WEIGHTS", "CheckpointFile"]
+__all__ = ["TRACKER_WEIGHTS", "CheckpointResolver"]

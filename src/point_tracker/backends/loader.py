@@ -4,17 +4,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from dataclass_initializer import DataclassInitializer
-from image_size import ImageSize
+from image_tools import ImageSize
 from inference_engine import (
     ExportManifestFile,
     ModelRuntime,
     OnnxModelSource,
     RuntimeSettings,
+    TorchDevicePlacement,
     TorchModelRuntime,
-    TorchRuntime,
 )
 
-from .stream_state import StreamTrackingState
+from .stream_tracker import StreamTracker
 from .video_model import VideoTrackingModel
 
 if TYPE_CHECKING:
@@ -60,7 +60,7 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
         self._parameters: ParametersT = DataclassInitializer.build(self.PARAMETERS, dict(parameters))
         self._execution: RuntimeSettings = execution
 
-    def load_checkpoint(self, checkpoint: Path) -> tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]:
+    def load_checkpoint(self, checkpoint: Path) -> tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]:
         """
         Load the tracking models of a checkpoint, run by PyTorch.
 
@@ -71,22 +71,22 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
 
         Returns
         -------
-        tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]
+        tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]
             As ``assemble`` returns them.
         """
         configuration, models = self.read_checkpoint(checkpoint)
-        runtime: TorchRuntime = TorchRuntime(self._execution.device, self._execution.precision)
+        placement: TorchDevicePlacement = TorchDevicePlacement(self._execution.device, self._execution.precision)
         return self.assemble(
             configuration,
             {
-                role: TorchModelRuntime(model.module, runtime, tuple(model.example_inputs), model.output_names)
+                role: TorchModelRuntime(model.module, placement, tuple(model.example_inputs), model.output_names)
                 for role, model in models.items()
             },
         )
 
     def load_export(
         self, directory: Path, model_names: Mapping[str, str], configuration: ExportManifestFile
-    ) -> tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]:
+    ) -> tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]:
         """
         Load the tracking models of an export, run by ONNX Runtime or a Triton server.
 
@@ -101,7 +101,7 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
 
         Returns
         -------
-        tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]
+        tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]
             As ``assemble`` returns them.
 
         Raises
@@ -135,7 +135,7 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
     @abstractmethod
     def assemble(
         self, configuration: ConfigurationT, runtimes: Mapping[str, ModelRuntime]
-    ) -> tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]:
+    ) -> tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]:
         """
         Build the tracking models of the backend on what runs the models of a checkpoint.
 
@@ -148,8 +148,8 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
 
         Returns
         -------
-        tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]
-            Model tracking whole videos, and what opens the state of a new stream, None when the checkpoint cannot
+        tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]
+            Model tracking whole videos, and what opens the tracker of a new stream, None when the checkpoint cannot
             stream.
 
         Raises

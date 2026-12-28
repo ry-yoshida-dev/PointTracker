@@ -2,19 +2,19 @@ from typing import ClassVar
 
 import torch
 from array_type import Float64Array, UInt8Array
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from ...frames import VideoFrames
 from ..estimate import TrackEstimate
-from ..stream_state import StreamTrackingState
+from ..stream_tracker import StreamTracker
 from ..tapir_logits import TapirLogits
-from ..tapnet_model_frame import TapnetModelFrame
+from ..tapnet_frame_adapter import TapnetFrameAdapter
 from .checkpoint_configuration import CausalTapirCheckpointConfiguration
 from .history import CausalTapirPointHistory
 from .model_runtimes import CausalTapirModelRuntimes
 
 
-class CausalTapirStreamTrackingState(StreamTrackingState):
+class CausalTapirStreamTracker(StreamTracker):
     """
     Causal TAPIR over a stream: every frame settles as it arrives.
 
@@ -46,7 +46,7 @@ class CausalTapirStreamTrackingState(StreamTrackingState):
         self._models: CausalTapirModelRuntimes = models
         self._configuration: CausalTapirCheckpointConfiguration = configuration
         self._point_batch_size: int = point_batch_size
-        self._model_frame: TapnetModelFrame | None = None
+        self._frame_adapter: TapnetFrameAdapter | None = None
         self._history: CausalTapirPointHistory | None = None
         self._frame_count: int = 0
 
@@ -67,17 +67,17 @@ class CausalTapirStreamTrackingState(StreamTrackingState):
             Every point on this frame.
         """
         video: VideoFrames = VideoFrames(pixels=frame[None])
-        if self._model_frame is None:
+        if self._frame_adapter is None:
             model_size: ImageSize = self._configuration.model_size
-            self._model_frame = TapnetModelFrame(
+            self._frame_adapter = TapnetFrameAdapter(
                 image_size=video.image_size,
                 model_size=model_size,
                 coordinate_size=model_size,
             )
-        model_frame: TapnetModelFrame = self._model_frame
-        model_input: torch.Tensor = model_frame.prepare(video)[0]
+        frame_adapter: TapnetFrameAdapter = self._frame_adapter
+        model_input: torch.Tensor = frame_adapter.prepare(video)[0]
         if len(new_coordinates):
-            model_coordinates: Float64Array = model_frame.to_model(new_coordinates)
+            model_coordinates: Float64Array = frame_adapter.to_model(new_coordinates)
             points: torch.Tensor = torch.from_numpy(model_coordinates[:, ::-1].copy()).float()
             started: list[CausalTapirPointHistory] = [
                 self._models.start(self._configuration, model_input, points[start : start + self._point_batch_size])
@@ -102,7 +102,7 @@ class CausalTapirStreamTrackingState(StreamTrackingState):
         )
         return TrackEstimate(
             first_frame_index=frame_index,
-            coordinates=model_frame.to_frame(tracks),
+            coordinates=frame_adapter.to_frame(tracks),
             visibility_scores=scores,
         )
 

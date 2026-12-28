@@ -4,14 +4,14 @@ from array_type import Float64Array, UInt8Array
 
 from ...frames import VideoFrames
 from ..estimate import TrackEstimate
-from ..stream_state import StreamTrackingState
-from ..tapnet_model_frame import TapnetModelFrame
+from ..stream_tracker import StreamTracker
+from ..tapnet_frame_adapter import TapnetFrameAdapter
 from .checkpoint_configuration import TapNextCheckpointConfiguration
 from .model_runtimes import TapNextModelRuntimes
 from .recurrent_run import TapNextRecurrentRun
 
 
-class TapNextStreamTrackingState(StreamTrackingState):
+class TapNextStreamTracker(StreamTracker):
     """
     TAPNext over a stream: every frame settles as it arrives.
 
@@ -40,7 +40,7 @@ class TapNextStreamTrackingState(StreamTrackingState):
         """
         self._configuration: TapNextCheckpointConfiguration = configuration
         self._run: TapNextRecurrentRun = TapNextRecurrentRun(models, configuration, is_certainty_weighted)
-        self._model_frame: TapnetModelFrame | None = None
+        self._frame_adapter: TapnetFrameAdapter | None = None
 
     def push(self, frame: UInt8Array, new_coordinates: Float64Array) -> TrackEstimate:
         """
@@ -59,22 +59,22 @@ class TapNextStreamTrackingState(StreamTrackingState):
             Every point on this frame.
         """
         video: VideoFrames = VideoFrames(pixels=frame[None])
-        if self._model_frame is None:
-            self._model_frame = TapnetModelFrame(
+        if self._frame_adapter is None:
+            self._frame_adapter = TapnetFrameAdapter(
                 image_size=video.image_size,
                 model_size=self._configuration.model_size,
                 coordinate_size=self._configuration.coordinate_size,
             )
-        model_frame: TapnetModelFrame = self._model_frame
+        frame_adapter: TapnetFrameAdapter = self._frame_adapter
         frame_index: int = self._run.frame_count
-        points: Float64Array = model_frame.to_model(new_coordinates.reshape(-1, 2))[:, ::-1]
+        points: Float64Array = frame_adapter.to_model(new_coordinates.reshape(-1, 2))[:, ::-1]
         self._run.add(
             torch.from_numpy(np.column_stack([np.full(len(points), frame_index, dtype=np.float64), points])).float()
         )
-        coordinates, scores = self._run.advance(model_frame.prepare(video)[0])
+        coordinates, scores = self._run.advance(frame_adapter.prepare(video)[0])
         return TrackEstimate(
             first_frame_index=frame_index,
-            coordinates=model_frame.to_frame(coordinates[None].double().numpy()),
+            coordinates=frame_adapter.to_frame(coordinates[None].double().numpy()),
             visibility_scores=scores[None].double().numpy(),
         )
 

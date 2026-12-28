@@ -1,14 +1,14 @@
 import numpy as np
 import torch
 from array_type import Float64Array, Int64Array
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from ...frames import VideoFrames
 from ...queries import QueryPoints
 from ..estimate import TrackEstimate
 from ..video_model import VideoTrackingModel
 from .checkpoint_configuration import CoTracker3CheckpointConfiguration
-from .model_frame import CoTracker3ModelFrame
+from .frame_adapter import CoTracker3FrameAdapter
 from .model_runtimes import CoTracker3ModelRuntimes
 
 
@@ -67,7 +67,7 @@ class CoTracker3VideoTrackingModel(VideoTrackingModel):
         TrackEstimate
             Estimate of every point on every frame.
         """
-        model_frame: CoTracker3ModelFrame = CoTracker3ModelFrame(
+        frame_adapter: CoTracker3FrameAdapter = CoTracker3FrameAdapter(
             image_size=frames.image_size, model_size=self._model_size
         )
         point_count: int = len(queries)
@@ -75,9 +75,9 @@ class CoTracker3VideoTrackingModel(VideoTrackingModel):
             [queries.frame_indices, np.zeros((len(self._support_points),), dtype=np.int64)]
         )
         model_coordinates: Float64Array = np.concatenate(
-            [model_frame.to_model(queries.coordinates), self._support_points]
+            [frame_adapter.to_model(queries.coordinates), self._support_points]
         )
-        feature_maps: torch.Tensor = self._models.encode(model_frame.prepare(frames), self._frame_batch_size)
+        feature_maps: torch.Tensor = self._models.encode(frame_adapter.prepare(frames), self._frame_batch_size)
         query_frames_tensor: torch.Tensor = torch.from_numpy(query_frames)
         coordinates_tensor: torch.Tensor = torch.from_numpy(model_coordinates).float()
         track_support: torch.Tensor = self._models.sample(feature_maps, query_frames_tensor, coordinates_tensor)
@@ -89,7 +89,7 @@ class CoTracker3VideoTrackingModel(VideoTrackingModel):
             torch.zeros(frame_count, track_count),
             torch.zeros(frame_count, track_count),
         )
-        coordinates: Float64Array = model_frame.to_frame(refined[:, :point_count].double().numpy())
+        coordinates: Float64Array = frame_adapter.to_frame(refined[:, :point_count].double().numpy())
         scores: Float64Array = torch.sigmoid(visibility_logits[:, :point_count]).double().numpy()
         columns: Int64Array = np.arange(point_count, dtype=np.int64)
         coordinates[queries.frame_indices, columns] = queries.coordinates

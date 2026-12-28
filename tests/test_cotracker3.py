@@ -9,16 +9,16 @@ from array_type import Float64Array, UInt8Array
 from PIL import Image
 
 from point_tracker import (
-    CoordinatesPointQuery,
+    CoordinatesPointSelector,
     PointFrame,
-    StreamTrackingState,
+    StreamTracker,
     TrackEstimate,
     TrackingStream,
     VideoFrames,
 )
 from point_tracker.backends.cotracker3.checkpoint_configuration import CoTracker3CheckpointConfiguration
 from point_tracker.backends.cotracker3.model_runtimes import CoTracker3ModelRuntimes
-from point_tracker.backends.cotracker3.stream_state import CoTracker3StreamTrackingState
+from point_tracker.backends.cotracker3.stream_tracker import CoTracker3StreamTracker
 from point_tracker.backends.cotracker3.video_model import CoTracker3VideoTrackingModel
 from point_tracker.backends.stream_replay import StreamReplayVideoTrackingModel
 from point_tracker.queries import QueryPoints
@@ -73,8 +73,8 @@ def configuration(window: int) -> CoTracker3CheckpointConfiguration:
     )
 
 
-def open_stream(models: StubModels) -> StreamTrackingState:
-    return CoTracker3StreamTrackingState(models.runtimes, configuration(4), support_grid_size=0)
+def open_stream(models: StubModels) -> StreamTracker:
+    return CoTracker3StreamTracker(models.runtimes, configuration(4), support_grid_size=0)
 
 
 def frames_of(count: int) -> VideoFrames:
@@ -100,13 +100,13 @@ def test_offline_keeps_query_positions_and_drops_the_support_grid() -> None:
 @pytest.mark.parametrize("frame_count", [1, 2, 3, 8, 11])
 def test_stream_settles_every_frame_once(frame_count: int) -> None:
     models: StubModels = StubModels()
-    stream: TrackingStream = TrackingStream(open_stream(models), CoTracker3StreamTrackingState.VISIBILITY_THRESHOLD)
+    stream: TrackingStream = TrackingStream(open_stream(models), CoTracker3StreamTracker.VISIBILITY_THRESHOLD)
     frames: list[PointFrame] = []
     for index in range(frame_count):
-        query: CoordinatesPointQuery | None = (
-            CoordinatesPointQuery.from_coordinates([(4.0, 4.0)]) if index in (0, 5) else None
+        selector: CoordinatesPointSelector | None = (
+            CoordinatesPointSelector.from_coordinates([(4.0, 4.0)]) if index in (0, 5) else None
         )
-        frames.extend(stream.push(Image.new("RGB", (MODEL_WIDTH, MODEL_HEIGHT)), query))
+        frames.extend(stream.push(Image.new("RGB", (MODEL_WIDTH, MODEL_HEIGHT)), selector))
     frames.extend(stream.finish())
     settled: list[int] = [frame.frame_index for frame in frames]
     assert settled == list(range(frame_count))
@@ -125,13 +125,13 @@ def test_replay_fills_every_frame() -> None:
 
 
 def stream_x(models: StubModels, query_frame: int, frame_count: int) -> list[float]:
-    stream: TrackingStream = TrackingStream(open_stream(models), CoTracker3StreamTrackingState.VISIBILITY_THRESHOLD)
+    stream: TrackingStream = TrackingStream(open_stream(models), CoTracker3StreamTracker.VISIBILITY_THRESHOLD)
     frames: list[PointFrame] = []
     for index in range(frame_count):
-        query: CoordinatesPointQuery | None = (
-            CoordinatesPointQuery.from_coordinates([(4.0, 4.0)]) if index == query_frame else None
+        selector: CoordinatesPointSelector | None = (
+            CoordinatesPointSelector.from_coordinates([(4.0, 4.0)]) if index == query_frame else None
         )
-        frames.extend(stream.push(Image.new("RGB", (MODEL_WIDTH, MODEL_HEIGHT)), query))
+        frames.extend(stream.push(Image.new("RGB", (MODEL_WIDTH, MODEL_HEIGHT)), selector))
     frames.extend(stream.finish())
     return [float(frame.coordinates[0, 0]) if len(frame) else float("nan") for frame in frames]
 
@@ -152,11 +152,11 @@ def test_stream_point_joins_after_a_window_without_points() -> None:
 
 def test_stream_samples_the_support_of_each_point_once() -> None:
     models: StubModels = StubModels()
-    state: StreamTrackingState = open_stream(models)
+    tracker: StreamTracker = open_stream(models)
     frame: UInt8Array = np.zeros((MODEL_HEIGHT, MODEL_WIDTH, 3), dtype=np.uint8)
     for index in range(10):
-        state.push(frame, np.array([[4.0, 4.0]]) if index in (0, 5) else np.zeros((0, 2)))
-    state.finish()
+        tracker.push(frame, np.array([[4.0, 4.0]]) if index in (0, 5) else np.zeros((0, 2)))
+    tracker.finish()
 
     # The second point, queried on frame 5, joins the window of frames 2-5 as its frame 3.
     assert [call["query_frames"].tolist() for call in models.sampler.calls] == [[0], [3]]

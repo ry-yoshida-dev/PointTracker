@@ -23,15 +23,15 @@ import cv2
 import numpy as np
 from array_type import UInt8Array
 from image_container import ChannelOrder, ImageContainer, ImageContainerType
-from image_size import ImageSize
+from image_tools import ImageSize
 from inference_engine import Device, RuntimeSettings
 from model_downloader import WeightsSettings
 
 from point_tracker import (
-    CoordinatesPointQuery,
-    GridPointQuery,
+    CoordinatesPointSelector,
+    GridPointSelector,
     PointFrame,
-    PointQuery,
+    PointSelector,
     PointTracker,
     PointTrackerSettings,
     PointTracks,
@@ -91,9 +91,9 @@ def parse_size(text: str) -> ImageSize:
     return ImageSize(width=int(width), height=int(height))
 
 
-def build_query(arguments: argparse.Namespace) -> PointQuery:
+def build_selector(arguments: argparse.Namespace) -> PointSelector:
     """
-    Build the query of the command line.
+    Build the selector of the command line.
 
     Parameters
     ----------
@@ -102,16 +102,16 @@ def build_query(arguments: argparse.Namespace) -> PointQuery:
 
     Returns
     -------
-    PointQuery
+    PointSelector
         The given points, or a grid.
     """
     if not arguments.point:
-        return GridPointQuery.with_spacing(arguments.spacing)
+        return GridPointSelector.with_spacing(arguments.spacing)
     coordinates: list[tuple[float, float]] = []
     for text in arguments.point:
         x_text, y_text = text.split(COORDINATE_SEPARATOR)
         coordinates.append((float(x_text), float(y_text)))
-    return CoordinatesPointQuery.from_coordinates(coordinates)
+    return CoordinatesPointSelector.from_coordinates(coordinates)
 
 
 def read_frames(path: Path, max_frames: int | None) -> tuple[list[ImageContainerType], float]:
@@ -149,7 +149,9 @@ def read_frames(path: Path, max_frames: int | None) -> tuple[list[ImageContainer
     return frames, fps
 
 
-def track_stream(tracker: PointTracker, frames: list[ImageContainerType], query: PointQuery, frame: int) -> PointTracks:
+def track_stream(
+    tracker: PointTracker, frames: list[ImageContainerType], selector: PointSelector, frame: int
+) -> PointTracks:
     """
     Track a video as a stream and gather the settled frames into tracks.
 
@@ -159,7 +161,7 @@ def track_stream(tracker: PointTracker, frames: list[ImageContainerType], query:
         Tracker able to stream.
     frames : list[ImageContainerType]
         Frames of the video.
-    query : PointQuery
+    selector : PointSelector
         Points to add.
     frame : int
         Frame the points are added on.
@@ -172,7 +174,7 @@ def track_stream(tracker: PointTracker, frames: list[ImageContainerType], query:
     stream: TrackingStream = tracker.start_stream()
     settled: list[PointFrame] = []
     for index, image in enumerate(frames):
-        settled.extend(stream.push(image, query if index == frame else None))
+        settled.extend(stream.push(image, selector if index == frame else None))
     settled.extend(stream.finish())
     return PointTracks.from_frames(settled, stream.query_frame_indices)
 
@@ -195,11 +197,11 @@ def main() -> None:
             execution=RuntimeSettings(device=arguments.device),
         )
     )
-    query: PointQuery = build_query(arguments)
+    selector: PointSelector = build_selector(arguments)
     tracks: PointTracks = (
-        track_stream(tracker, frames, query, arguments.frame)
+        track_stream(tracker, frames, selector, arguments.frame)
         if arguments.stream
-        else tracker.track(frames, query, frame_index=arguments.frame)
+        else tracker.track(frames, selector, frame_index=arguments.frame)
     )
     renderer: TrackRenderer = TrackRenderer()
     size: tuple[int, int] = (tracks.image_size.width, tracks.image_size.height)

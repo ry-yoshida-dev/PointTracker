@@ -4,21 +4,21 @@ import numpy as np
 import pytest
 import torch
 from array_type import Float64Array, UInt8Array
-from image_size import ImageSize
+from image_tools import ImageSize
 from PIL import Image
 
 from point_tracker import (
-    CoordinatesPointQuery,
+    CoordinatesPointSelector,
     PointFrame,
-    StreamTrackingState,
+    StreamTracker,
     TrackEstimate,
     TrackingStream,
     VideoFrames,
 )
 from point_tracker.backends.alltracker.checkpoint_configuration import AllTrackerCheckpointConfiguration
-from point_tracker.backends.alltracker.model_frame import AllTrackerModelFrame
+from point_tracker.backends.alltracker.frame_adapter import AllTrackerFrameAdapter
 from point_tracker.backends.alltracker.model_runtimes import AllTrackerModelRuntimes
-from point_tracker.backends.alltracker.stream_state import AllTrackerStreamTrackingState
+from point_tracker.backends.alltracker.stream_tracker import AllTrackerStreamTracker
 from point_tracker.backends.alltracker.video_model import AllTrackerVideoTrackingModel
 from point_tracker.queries import QueryPoints
 
@@ -75,18 +75,20 @@ def indexed_frames(count: int) -> VideoFrames:
     return VideoFrames(pixels=np.ascontiguousarray(pixels))
 
 
-def test_model_frame_pads_and_maps_coordinates_back() -> None:
-    model_frame: AllTrackerModelFrame = AllTrackerModelFrame.for_frames(ImageSize(width=80, height=48), MODEL_SIZE)
+def test_frame_adapter_pads_and_maps_coordinates_back() -> None:
+    frame_adapter: AllTrackerFrameAdapter = AllTrackerFrameAdapter.for_frames(
+        ImageSize(width=80, height=48), MODEL_SIZE
+    )
     coordinates: Float64Array = np.array([[0.0, 0.0], [79.0, 47.0]])
 
-    assert model_frame.prepare(VideoFrames(pixels=np.zeros((1, 48, 80, 3), dtype=np.uint8))).shape == (1, 3, 64, 64)
-    np.testing.assert_allclose(model_frame.to_frame(model_frame.to_model(coordinates)), coordinates)
+    assert frame_adapter.prepare(VideoFrames(pixels=np.zeros((1, 48, 80, 3), dtype=np.uint8))).shape == (1, 3, 64, 64)
+    np.testing.assert_allclose(frame_adapter.to_frame(frame_adapter.to_model(coordinates)), coordinates)
 
 
-def test_model_frame_follows_the_demo_size() -> None:
-    model_frame: AllTrackerModelFrame = AllTrackerModelFrame.for_frames(ImageSize(width=1920, height=1080), None)
+def test_frame_adapter_follows_the_demo_size() -> None:
+    frame_adapter: AllTrackerFrameAdapter = AllTrackerFrameAdapter.for_frames(ImageSize(width=1920, height=1080), None)
 
-    assert model_frame.model_size == ImageSize(width=1024, height=576)
+    assert frame_adapter.model_size == ImageSize(width=1024, height=576)
 
 
 @pytest.mark.parametrize("frame_count", [1, 3, 4, 7, 10])
@@ -123,19 +125,19 @@ def test_forward_leaves_frames_before_the_query_untracked() -> None:
 @pytest.mark.parametrize("frame_count", [2, 5, 9])
 def test_stream_matches_offline_forward_tracking(frame_count: int) -> None:
     models: StubModels = StubModels()
-    state: StreamTrackingState = AllTrackerStreamTrackingState(models.runtimes, CONFIGURATION, MODEL_SIZE)
-    stream: TrackingStream = TrackingStream(state, AllTrackerVideoTrackingModel.default_visibility_threshold)
+    tracker: StreamTracker = AllTrackerStreamTracker(models.runtimes, CONFIGURATION, MODEL_SIZE)
+    stream: TrackingStream = TrackingStream(tracker, AllTrackerVideoTrackingModel.default_visibility_threshold)
     frames: VideoFrames = indexed_frames(frame_count)
     late_frame: int = min(3, frame_count - 1)
     settled: list[PointFrame] = []
     settled_counts: list[int] = []
     for index, pixels in enumerate(frames):
-        query: CoordinatesPointQuery | None = None
+        selector: CoordinatesPointSelector | None = None
         if index == 0:
-            query = CoordinatesPointQuery.from_coordinates([(5.0, 6.0)])
+            selector = CoordinatesPointSelector.from_coordinates([(5.0, 6.0)])
         elif index == late_frame:
-            query = CoordinatesPointQuery.from_coordinates([(20.0, 10.0)])
-        settled.extend(stream.push(Image.fromarray(pixels), query))
+            selector = CoordinatesPointSelector.from_coordinates([(20.0, 10.0)])
+        settled.extend(stream.push(Image.fromarray(pixels), selector))
         settled_counts.append(len(settled))
     settled.extend(stream.finish())
 

@@ -17,7 +17,7 @@ from model_downloader import (
 from .catalog import TRACKER_WEIGHTS
 
 
-class CheckpointFile:
+class CheckpointResolver:
     """
     Finds the checkpoint file weights settings name, after checking its intended use.
 

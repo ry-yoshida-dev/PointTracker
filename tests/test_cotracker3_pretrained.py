@@ -10,7 +10,7 @@ from model_downloader import ModelDownloader, WeightsSettings
 from PIL import Image
 
 from point_tracker import (
-    CoordinatesPointQuery,
+    CoordinatesPointSelector,
     PointFrame,
     PointTracker,
     PointTrackerSettings,
@@ -21,7 +21,7 @@ from point_tracker import (
     TrackingStream,
     VideoFrames,
 )
-from point_tracker.weights import CheckpointFile
+from point_tracker.weights import CheckpointResolver
 
 from .sample_video import sample_video
 
@@ -33,7 +33,7 @@ pytestmark = pytest.mark.slow
 
 
 def hub_file(name: str) -> str:
-    return str(CheckpointFile.resolve(WeightsSettings(name=f"facebook/cotracker3/{name}"), ModelDownloader()).path)
+    return str(CheckpointResolver.resolve(WeightsSettings(name=f"facebook/cotracker3/{name}"), ModelDownloader()).path)
 
 
 def test_offline_matches_the_authors_predictor(video_path: Path) -> None:
@@ -45,8 +45,8 @@ def test_offline_matches_the_authors_predictor(video_path: Path) -> None:
         )
     )
     session: TrackingSession = tracker.start_session(video)
-    session.add_points(0, CoordinatesPointQuery.from_coordinates(POINTS[:2]))
-    session.add_points(5, CoordinatesPointQuery.from_coordinates(POINTS[2:]))
+    session.add_points(0, CoordinatesPointSelector.from_coordinates(POINTS[:2]))
+    session.add_points(5, CoordinatesPointSelector.from_coordinates(POINTS[2:]))
     tracks: PointTracks = session.track()
     queries: torch.Tensor = torch.tensor([[0.0, *POINTS[0]], [0.0, *POINTS[1]], [5.0, *POINTS[2]]])[None]
     video_tensor: torch.Tensor = torch.from_numpy(video.pixels.copy()).permute(0, 3, 1, 2).float()[None]
@@ -69,8 +69,10 @@ def test_stream_matches_the_authors_online_predictor(video_path: Path, frame_cou
     stream: TrackingStream = tracker.start_stream()
     settled: list[PointFrame] = []
     for index, pixels in enumerate(video):
-        query: CoordinatesPointQuery | None = CoordinatesPointQuery.from_coordinates(POINTS) if index == 0 else None
-        settled.extend(stream.push(Image.fromarray(pixels), query))
+        selector: CoordinatesPointSelector | None = (
+            CoordinatesPointSelector.from_coordinates(POINTS) if index == 0 else None
+        )
+        settled.extend(stream.push(Image.fromarray(pixels), selector))
     settled.extend(stream.finish())
     predictor: CoTrackerOnlinePredictor = CoTrackerOnlinePredictor(checkpoint=hub_file("scaled_online.pth"))  # type: ignore[no-untyped-call]
     video_tensor: torch.Tensor = torch.from_numpy(video.pixels.copy()).permute(0, 3, 1, 2).float()[None]

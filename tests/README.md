@@ -17,9 +17,9 @@ authors' predictors on real checkpoints (marked `slow`, skipped unless `pytest -
 | [stub_backends/](./stub_backends/README.md) | Stub models of TAPIR, causal TAPIR and TAPNext. |
 | [stub_hub.py](./stub_hub.py) | `StubHub`: stands in for the Hugging Face Hub. |
 | [code_on_load.py](./code_on_load.py) | `CodeOnLoad`: an object that runs code when unpickled. |
-| [test_point_queries.py](./test_point_queries.py) | Grid layouts, the coordinates, grid, mask and dense queries, and reversed query points. |
+| [test_point_selectors.py](./test_point_selectors.py) | Grid layouts, the coordinates, grid, mask and dense selectors, and reversed query points. |
 | [test_frame_window.py](./test_frame_window.py) | `FrameWindow` sliding, padding and size checks. |
-| [test_model_frames.py](./test_model_frames.py) | CoTracker frame resizing and coordinate round trips, one-pixel frames included. |
+| [test_frame_adapters.py](./test_frame_adapters.py) | CoTracker frame resizing and coordinate round trips, one-pixel frames included. |
 | [test_results.py](./test_results.py) | `PointTracks` selection, frames and gathering, conversion to `Points2D`, visibility checks, `TrackEstimate` joining and `TrackRenderer`. |
 | [test_track_renderer.py](./test_track_renderer.py) | `TrackRenderer` markers, trails, occluded and untracked points, stable colors, frame inputs and rejected arguments. |
 | [test_session.py](./test_session.py) | Point ids, both tracking directions, removal, empty sessions, threshold override and frame checks. |
@@ -27,7 +27,7 @@ authors' predictors on real checkpoints (marked `slow`, skipped unless `pytest -
 | [test_stream_replay.py](./test_stream_replay.py) | Offline tracking with a streaming model, forward and in both directions. |
 | [test_settings.py](./test_settings.py) | The loader of each backend and the parameters it rejects, settings out of range, imports of the chosen backend only, and the TAPNext state of new queries. |
 | [test_backend_loader.py](./test_backend_loader.py) | ONNX export of a toy backend tracking like PyTorch, model names of its Triton export, reading of an existing manifest, rejection of an export made for another runtime or backend, of exporting an export and of unknown parameters, and use checks of checkpoints and exports. |
-| [test_checkpoint_file.py](./test_checkpoint_file.py) | Catalog, other Hub and local checkpoints on a stub Hub: pinning, digests, licensing, revisions, the pickle scan, and the declarations of the catalog. |
+| [test_checkpoint_resolver.py](./test_checkpoint_resolver.py) | Catalog, other Hub and local checkpoints on a stub Hub: pinning, digests, licensing, revisions, the pickle scan, and the declarations of the catalog. |
 | [test_cotracker3.py](./test_cotracker3.py) | CoTracker3 on stub models: query positions, support grid, frame batching, window settling and carrying, late points and replay. |
 | [test_cotracker3_pretrained.py](./test_cotracker3_pretrained.py) | CoTracker3 offline and online checkpoints matching the authors' predictors on a real video, short streams included (slow). |
 | [test_tapnet.py](./test_tapnet.py) | TAPIR, causal TAPIR and TAPNext on stub models: coordinate mapping, level averaging and point batches, points joining mid-stream, backward runs and streams. |

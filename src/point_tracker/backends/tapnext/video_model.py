@@ -9,7 +9,7 @@ from array_type import Float64Array
 from ...frames import VideoFrames
 from ...queries import QueryPoints
 from ..estimate import TrackEstimate
-from ..tapnet_model_frame import TapnetModelFrame
+from ..tapnet_frame_adapter import TapnetFrameAdapter
 from ..video_model import VideoTrackingModel
 from .checkpoint_configuration import TapNextCheckpointConfiguration
 from .model_runtimes import TapNextModelRuntimes
@@ -63,26 +63,26 @@ class TapNextVideoTrackingModel(VideoTrackingModel):
         frame_count: int = len(frames)
         if not len(queries):
             return TrackEstimate.untracked(0, frame_count, 0)
-        model_frame: TapnetModelFrame = TapnetModelFrame(
+        frame_adapter: TapnetFrameAdapter = TapnetFrameAdapter(
             image_size=frames.image_size,
             model_size=self.configuration.model_size,
             coordinate_size=self.configuration.coordinate_size,
         )
-        model_frames: tuple[torch.Tensor, ...] = model_frame.prepare(frames).unbind(0)
-        estimate: TrackEstimate = self._run(model_frame, model_frames, queries)
+        model_frames: tuple[torch.Tensor, ...] = frame_adapter.prepare(frames).unbind(0)
+        estimate: TrackEstimate = self._run(frame_adapter, model_frames, queries)
         if not is_bidirectional:
             return estimate
-        return estimate.with_backward(queries, partial(self._run, model_frame, model_frames[::-1]))
+        return estimate.with_backward(queries, partial(self._run, frame_adapter, model_frames[::-1]))
 
     def _run(
-        self, model_frame: TapnetModelFrame, model_frames: Sequence[torch.Tensor], queries: QueryPoints
+        self, frame_adapter: TapnetFrameAdapter, model_frames: Sequence[torch.Tensor], queries: QueryPoints
     ) -> TrackEstimate:
         run: TapNextRecurrentRun = TapNextRecurrentRun(self.models, self.configuration, self.is_certainty_weighted)
-        points: Float64Array = model_frame.to_model(queries.coordinates)[:, ::-1]
+        points: Float64Array = frame_adapter.to_model(queries.coordinates)[:, ::-1]
         run.add(torch.from_numpy(np.column_stack([queries.frame_indices, points])).float())
         coordinates, scores = run.run(model_frames)
         return TrackEstimate(
             first_frame_index=0,
-            coordinates=model_frame.to_frame(coordinates.double().numpy()),
+            coordinates=frame_adapter.to_frame(coordinates.double().numpy()),
             visibility_scores=scores.double().numpy(),
         )

@@ -4,7 +4,7 @@ from pathlib import Path
 import torch
 from inference_engine import ModelRuntime, OnnxModelSource
 
-from point_tracker import StreamTrackingState, VideoTrackingModel
+from point_tracker import StreamTracker, VideoTrackingModel
 from point_tracker.backends.cotracker3.parameters import CoTracker3Parameters
 from point_tracker.backends.loader import BackendLoader
 
@@ -31,5 +31,5 @@ class DriftLoader(BackendLoader[CoTracker3Parameters, DriftConfiguration]):
 
     def assemble(
         self, configuration: DriftConfiguration, runtimes: Mapping[str, ModelRuntime]
-    ) -> tuple[VideoTrackingModel, Callable[[], StreamTrackingState] | None]:
+    ) -> tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]:
         return DriftVideoTrackingModel(runtimes["drift"], configuration.score), None

@@ -21,7 +21,7 @@ Tracking results are bit-identical, and existing export directories load. Preset
 - **Breaking:** exports go through the checkpoint exporter of `inference-engine`, which needs its version 0.4.0 or
   later.
 - **Breaking:** `is_bidirectional`, a flag, says whether frames before the query frame are tracked.
-- **Breaking:** a backend opens streams with a function returning a new `StreamTrackingState`, which `PointTracker`
+- **Breaking:** a backend opens streams with a function returning a new `StreamTracker`, which `PointTracker`
   takes; `default_visibility_threshold` of `VideoTrackingModel` is an attribute.
 - **Breaking:** `TrackEstimate.with_backward` takes the queries and the function tracking the reversed video, so
   backends no longer select the points and reverse them themselves.
@@ -34,11 +34,28 @@ Tracking results are bit-identical, and existing export directories load. Preset
 - An export made before its checkpoint was recorded is checked as undeclared even if its folder has the name of catalog
   weights.
 - Loading a tracker imports the code of its backend only.
+- **Breaking:** classes are named after what they do; what they compute is unchanged. Arguments follow their types, so
+  `query` of `PointTracker.track`, `TrackingSession.add_points` and `TrackingStream.push` is `selector`.
+
+  | Before | After |
+  | ------ | ----- |
+  | `PointQuery`, `queries.point_query`, `queries.point_queries` | `PointSelector`, `queries.point_selector`, `queries.point_selectors` |
+  | `CoordinatesPointQuery`, `DensePointQuery`, `GridPointQuery`, `MaskPointQuery` | `CoordinatesPointSelector`, `DensePointSelector`, `GridPointSelector`, `MaskPointSelector` |
+  | `StreamTrackingState`, `backends.stream_state`, also of each backend | `StreamTracker`, `backends.stream_tracker` |
+  | `AllTrackerStreamTrackingState`, `CausalTapirStreamTrackingState`, `CoTracker3StreamTrackingState`, `TapNextStreamTrackingState` | `AllTrackerStreamTracker`, `CausalTapirStreamTracker`, `CoTracker3StreamTracker`, `TapNextStreamTracker` |
+  | `backends.model_frame.ModelFrame` | `backends.frame_adapter.FrameAdapter` |
+  | `AllTrackerModelFrame`, `CoTracker3ModelFrame`, in `model_frame` of their backend | `AllTrackerFrameAdapter`, `CoTracker3FrameAdapter`, in `frame_adapter` |
+  | `backends.tapnet_model_frame.TapnetModelFrame` | `backends.tapnet_frame_adapter.TapnetFrameAdapter` |
+  | `weights.CheckpointFile`, `weights.checkpoint_file` | `weights.CheckpointResolver`, `weights.checkpoint_resolver` |
+  | `query=` of `track`, `add_points` and `push` | `selector=` |
+  | `state=` of `TrackingStream` | `tracker=` |
+
+- **Breaking:** `ImageSize` comes from `image-tools`, into which `image-size` was merged. Import it from `image_tools`.
 
 ### Removed
 
 - **Breaking:** `TrackingDirection`, `TrackerCheckpoint`, `StreamTrackingModel` and the `graphs` folder.
-- **Breaking:** the types of `array-type`, `image-size` and `inference-engine` in the package root; import them from
+- **Breaking:** the types of `array-type`, `image-tools` and `inference-engine` in the package root; import them from
   there.
 - **Breaking:** the parameter dataclasses and `RequestedModelSize` in the package root, as settings take a
   mapping; they are in `backends.<backend>.parameters` and `backends.requested_model_size`. `TapirParameters`, in
@@ -67,7 +84,7 @@ Python:
 | `track(TrackingDirection.FORWARD)`, `track(TrackingDirection.BIDIRECTIONAL)` | `track(is_bidirectional=False)`, `track()` |
 | `TRACKER_WEIGHTS.get(TrackerCheckpoint.COTRACKER3_SCALED_OFFLINE)` | `TRACKER_WEIGHTS.get("cotracker3-scaled-offline")` |
 | `from point_tracker import Device, Precision, RuntimeKind, OnnxRuntimeOptions, ...` | `from inference_engine import ...` |
-| `from point_tracker import ImageSize` | `from image_size import ImageSize` |
+| `from point_tracker import ImageSize` | `from image_tools import ImageSize` |
 | `from point_tracker import BoolArray, Float64Array, Int64Array, UInt8Array` | `from array_type import ...` |
 | `PointTracker(settings, video_model, StreamTrackingModel(open_stream, threshold))` | `PointTracker(settings, video_model, license, open_stream)` |
 | `PointTrackerSettings(weights_path=path, weights_license=License.MIT)` | `PointTrackerSettings(weights=WeightsSettings(name=path, license=License.MIT))` |

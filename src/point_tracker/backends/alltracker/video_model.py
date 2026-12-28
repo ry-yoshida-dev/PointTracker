@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 from array_type import BoolArray, Float64Array
-from image_size import ImageSize
+from image_tools import ImageSize
 
 from ...frames import VideoFrames
 from ...queries import QueryPoints
@@ -11,7 +11,7 @@ from ..estimate import TrackEstimate
 from ..video_model import VideoTrackingModel
 from .anchor_run import AllTrackerAnchorRun
 from .checkpoint_configuration import AllTrackerCheckpointConfiguration
-from .model_frame import AllTrackerModelFrame
+from .frame_adapter import AllTrackerFrameAdapter
 from .model_runtimes import AllTrackerModelRuntimes
 
 
@@ -65,18 +65,18 @@ class AllTrackerVideoTrackingModel(VideoTrackingModel):
         estimate: TrackEstimate = TrackEstimate.untracked(0, frame_count, len(queries))
         if not len(queries):
             return estimate
-        model_frame: AllTrackerModelFrame = AllTrackerModelFrame.for_frames(frames.image_size, self.model_size)
-        feature_maps: torch.Tensor = self.models.encode(model_frame.prepare(frames), self.frame_batch_size)
-        model_coordinates: Float64Array = model_frame.to_model(queries.coordinates)
+        frame_adapter: AllTrackerFrameAdapter = AllTrackerFrameAdapter.for_frames(frames.image_size, self.model_size)
+        feature_maps: torch.Tensor = self.models.encode(frame_adapter.prepare(frames), self.frame_batch_size)
+        model_coordinates: Float64Array = frame_adapter.to_model(queries.coordinates)
         for query_frame in np.unique(queries.frame_indices).tolist():
             columns: BoolArray = queries.frame_indices == query_frame
             points: Float64Array = model_coordinates[columns]
             forward: TrackEstimate = self._run(feature_maps[query_frame:], points)
-            estimate.coordinates[query_frame:, columns] = model_frame.to_frame(forward.coordinates)
+            estimate.coordinates[query_frame:, columns] = frame_adapter.to_frame(forward.coordinates)
             estimate.visibility_scores[query_frame:, columns] = forward.visibility_scores
             if is_bidirectional and query_frame > 0:
                 backward: TrackEstimate = self._run(feature_maps[: query_frame + 1].flip(0), points)
-                estimate.coordinates[:query_frame, columns] = model_frame.to_frame(backward.coordinates[:0:-1])
+                estimate.coordinates[:query_frame, columns] = frame_adapter.to_frame(backward.coordinates[:0:-1])
                 estimate.visibility_scores[:query_frame, columns] = backward.visibility_scores[:0:-1]
         return estimate
 
