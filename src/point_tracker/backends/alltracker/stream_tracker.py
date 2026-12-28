@@ -1,9 +1,9 @@
 import numpy as np
 import torch
-from array_type import Float64Array, UInt8Array
+from array_type import Float64Array
+from image_container import ImageBatch
 from image_tools import ImageSize
 
-from ...frames import VideoFrames
 from ..estimate import TrackEstimate
 from ..stream_tracker import StreamTracker
 from .anchor_run import AllTrackerAnchorRun
@@ -49,14 +49,14 @@ class AllTrackerStreamTracker(StreamTracker):
         self._frame_count: int = 0
         self._settled_count: int = 0
 
-    def push(self, frame: UInt8Array, new_coordinates: Float64Array) -> TrackEstimate:
+    def push(self, frame: ImageBatch, new_coordinates: Float64Array) -> TrackEstimate:
         """
         Encode the next frame, start a run for its points and refine the windows it completes.
 
         Parameters
         ----------
-        frame : UInt8Array
-            RGB values, shape (H, W, 3).
+        frame : ImageBatch
+            The RGB frame, a batch of one.
         new_coordinates : Float64Array
             ``(x, y)`` frame coordinates of the points queried on this frame, shape (M, 2).
 
@@ -65,11 +65,11 @@ class AllTrackerStreamTracker(StreamTracker):
         TrackEstimate
             Every point on the frames settled by this frame.
         """
-        video: VideoFrames = VideoFrames(pixels=frame[None])
         if self._frame_adapter is None:
-            self._frame_adapter = AllTrackerFrameAdapter.for_frames(video.image_size, self._model_size)
+            image_size: ImageSize = AllTrackerFrameAdapter.size_of(frame)
+            self._frame_adapter = AllTrackerFrameAdapter.for_frames(image_size, self._model_size)
         frame_adapter: AllTrackerFrameAdapter = self._frame_adapter
-        feature_map: torch.Tensor = self._models.encode(frame_adapter.prepare(video), 1)[0]
+        feature_map: torch.Tensor = self._models.encode(frame_adapter.prepare(frame), 1)[0]
         if len(new_coordinates):
             run: AllTrackerAnchorRun = AllTrackerAnchorRun(
                 self._models, self._configuration, feature_map, frame_adapter.to_model(new_coordinates)

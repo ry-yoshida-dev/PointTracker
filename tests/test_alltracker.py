@@ -3,9 +3,9 @@ from collections.abc import Mapping
 import numpy as np
 import pytest
 import torch
-from array_type import Float64Array, UInt8Array
+from array_type import Float64Array
+from image_container import ImageBatch
 from image_tools import ImageSize
-from PIL import Image
 
 from point_tracker import (
     CoordinatesPointSelector,
@@ -13,7 +13,6 @@ from point_tracker import (
     StreamTracker,
     TrackEstimate,
     TrackingStream,
-    VideoFrames,
 )
 from point_tracker.backends.alltracker.checkpoint_configuration import AllTrackerCheckpointConfiguration
 from point_tracker.backends.alltracker.frame_adapter import AllTrackerFrameAdapter
@@ -68,11 +67,9 @@ class StubModels:
         )
 
 
-def indexed_frames(count: int) -> VideoFrames:
-    pixels: UInt8Array = np.broadcast_to(
-        np.arange(count, dtype=np.uint8)[:, None, None, None], (count, HEIGHT, WIDTH, 3)
-    )
-    return VideoFrames(pixels=np.ascontiguousarray(pixels))
+def indexed_frames(count: int) -> ImageBatch:
+    indices: torch.Tensor = torch.arange(count, dtype=torch.uint8)
+    return ImageBatch.from_tensor(indices[:, None, None, None].repeat(1, 3, HEIGHT, WIDTH))
 
 
 def test_frame_adapter_pads_and_maps_coordinates_back() -> None:
@@ -80,8 +77,9 @@ def test_frame_adapter_pads_and_maps_coordinates_back() -> None:
         ImageSize(width=80, height=48), MODEL_SIZE
     )
     coordinates: Float64Array = np.array([[0.0, 0.0], [79.0, 47.0]])
+    frames: ImageBatch = ImageBatch.from_tensor(torch.zeros((1, 3, 48, 80), dtype=torch.uint8))
 
-    assert frame_adapter.prepare(VideoFrames(pixels=np.zeros((1, 48, 80, 3), dtype=np.uint8))).shape == (1, 3, 64, 64)
+    assert frame_adapter.prepare(frames).shape == (1, 3, 64, 64)
     np.testing.assert_allclose(frame_adapter.to_frame(frame_adapter.to_model(coordinates)), coordinates)
 
 
@@ -127,17 +125,17 @@ def test_stream_matches_offline_forward_tracking(frame_count: int) -> None:
     models: StubModels = StubModels()
     tracker: StreamTracker = AllTrackerStreamTracker(models.runtimes, CONFIGURATION, MODEL_SIZE)
     stream: TrackingStream = TrackingStream(tracker, AllTrackerVideoTrackingModel.default_visibility_threshold)
-    frames: VideoFrames = indexed_frames(frame_count)
+    frames: ImageBatch = indexed_frames(frame_count)
     late_frame: int = min(3, frame_count - 1)
     settled: list[PointFrame] = []
     settled_counts: list[int] = []
-    for index, pixels in enumerate(frames):
+    for index in range(frame_count):
         selector: CoordinatesPointSelector | None = None
         if index == 0:
             selector = CoordinatesPointSelector.from_coordinates([(5.0, 6.0)])
         elif index == late_frame:
             selector = CoordinatesPointSelector.from_coordinates([(20.0, 10.0)])
-        settled.extend(stream.push(Image.fromarray(pixels), selector))
+        settled.extend(stream.push(frames[index], selector))
         settled_counts.append(len(settled))
     settled.extend(stream.finish())
 

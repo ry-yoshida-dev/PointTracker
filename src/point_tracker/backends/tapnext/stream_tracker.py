@@ -1,8 +1,8 @@
 import numpy as np
 import torch
-from array_type import Float64Array, UInt8Array
+from array_type import Float64Array
+from image_container import ImageBatch
 
-from ...frames import VideoFrames
 from ..estimate import TrackEstimate
 from ..stream_tracker import StreamTracker
 from ..tapnet_frame_adapter import TapnetFrameAdapter
@@ -42,14 +42,14 @@ class TapNextStreamTracker(StreamTracker):
         self._run: TapNextRecurrentRun = TapNextRecurrentRun(models, configuration, is_certainty_weighted)
         self._frame_adapter: TapnetFrameAdapter | None = None
 
-    def push(self, frame: UInt8Array, new_coordinates: Float64Array) -> TrackEstimate:
+    def push(self, frame: ImageBatch, new_coordinates: Float64Array) -> TrackEstimate:
         """
         Add the points queried on the next frame and track every point on it.
 
         Parameters
         ----------
-        frame : UInt8Array
-            RGB values, shape (H, W, 3).
+        frame : ImageBatch
+            The RGB frame, a batch of one.
         new_coordinates : Float64Array
             ``(x, y)`` frame coordinates of the points queried on this frame, shape (M, 2).
 
@@ -58,10 +58,9 @@ class TapNextStreamTracker(StreamTracker):
         TrackEstimate
             Every point on this frame.
         """
-        video: VideoFrames = VideoFrames(pixels=frame[None])
         if self._frame_adapter is None:
             self._frame_adapter = TapnetFrameAdapter(
-                image_size=video.image_size,
+                image_size=TapnetFrameAdapter.size_of(frame),
                 model_size=self._configuration.model_size,
                 coordinate_size=self._configuration.coordinate_size,
             )
@@ -71,7 +70,7 @@ class TapNextStreamTracker(StreamTracker):
         self._run.add(
             torch.from_numpy(np.column_stack([np.full(len(points), frame_index, dtype=np.float64), points])).float()
         )
-        coordinates, scores = self._run.advance(frame_adapter.prepare(video)[0])
+        coordinates, scores = self._run.advance(frame_adapter.prepare(frame)[0])
         return TrackEstimate(
             first_frame_index=frame_index,
             coordinates=frame_adapter.to_frame(coordinates[None].double().numpy()),

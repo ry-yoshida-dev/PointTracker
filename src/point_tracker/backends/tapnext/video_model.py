@@ -5,8 +5,8 @@ from functools import partial
 import numpy as np
 import torch
 from array_type import Float64Array
+from image_container import ImageBatch
 
-from ...frames import VideoFrames
 from ...queries import QueryPoints
 from ..estimate import TrackEstimate
 from ..tapnet_frame_adapter import TapnetFrameAdapter
@@ -42,14 +42,14 @@ class TapNextVideoTrackingModel(VideoTrackingModel):
     configuration: TapNextCheckpointConfiguration
     is_certainty_weighted: bool
 
-    def track(self, frames: VideoFrames, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
+    def track(self, frames: ImageBatch, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
         """
         Track every point forward from its query frame, and backward before it in both directions.
 
         Parameters
         ----------
-        frames : VideoFrames
-            Frames of the video.
+        frames : ImageBatch
+            RGB frames of the video, all of one size.
         queries : QueryPoints
             Points with their query frames.
         is_bidirectional : bool
@@ -64,7 +64,7 @@ class TapNextVideoTrackingModel(VideoTrackingModel):
         if not len(queries):
             return TrackEstimate.untracked(0, frame_count, 0)
         frame_adapter: TapnetFrameAdapter = TapnetFrameAdapter(
-            image_size=frames.image_size,
+            image_size=TapnetFrameAdapter.size_of(frames),
             model_size=self.configuration.model_size,
             coordinate_size=self.configuration.coordinate_size,
         )

@@ -22,7 +22,7 @@ authors' predictors on real checkpoints (marked `slow`, skipped unless `pytest -
 | [test_frame_adapters.py](./test_frame_adapters.py) | CoTracker frame resizing and coordinate round trips, one-pixel frames included. |
 | [test_results.py](./test_results.py) | `PointTracks` selection, frames and gathering, conversion to `Points2D`, visibility checks, `TrackEstimate` joining and `TrackRenderer`. |
 | [test_track_renderer.py](./test_track_renderer.py) | `TrackRenderer` markers, trails, occluded and untracked points, stable colors, frame inputs and rejected arguments. |
-| [test_session.py](./test_session.py) | Point ids, both tracking directions, removal, empty sessions, threshold override and frame checks. |
+| [test_session.py](./test_session.py) | Point ids, both tracking directions, removal, empty sessions, threshold override, and gathering and checks of frames. |
 | [test_stream.py](./test_stream.py) | Settling after the model's delay, gathering into tracks, finishing and frame size checks. |
 | [test_stream_replay.py](./test_stream_replay.py) | Offline tracking with a streaming model, forward and in both directions. |
 | [test_settings.py](./test_settings.py) | The loader of each backend and the parameters it rejects, settings out of range, imports of the chosen backend only, and the TAPNext state of new queries. |

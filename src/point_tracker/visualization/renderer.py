@@ -3,9 +3,9 @@ from dataclasses import dataclass, field
 import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
 from color import IdColorAssigner, RgbIntType
+from image_container import ImageInput, PILImageContainer
 from image_drawing import Canvas, ChannelOrder, LineStyle, OpenCVDrawer, PointStyle
 
-from ..frames import FrameInput, VideoFrames
 from ..results import PointTracks
 
 
@@ -50,13 +50,13 @@ class TrackRenderer:
         if self.trail_length < 0:
             raise ValueError(f"trail_length must not be negative. got {self.trail_length}")
 
-    def render(self, frame: FrameInput, tracks: PointTracks, frame_index: int) -> UInt8Array:
+    def render(self, frame: ImageInput, tracks: PointTracks, frame_index: int) -> UInt8Array:
         """
         Draw the points of one frame and their trails.
 
         Parameters
         ----------
-        frame : FrameInput
+        frame : ImageInput
             Frame to draw on; it is not modified.
         tracks : PointTracks
             Tracks containing the frame.
@@ -77,7 +77,7 @@ class TrackRenderer:
         """
         if not 0 <= frame_index < tracks.frame_count:
             raise IndexError(f"frame_index must be in [0, {tracks.frame_count}). got {frame_index}")
-        pixels: UInt8Array = VideoFrames.to_rgb_pixels(frame)
+        pixels: UInt8Array = np.asarray(PILImageContainer.from_input(frame).value, dtype=np.uint8)
         if (pixels.shape[1], pixels.shape[0]) != (tracks.image_size.width, tracks.image_size.height):
             raise ValueError(
                 f"the frame must be {tracks.image_size.width}x{tracks.image_size.height}. "

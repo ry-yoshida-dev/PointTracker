@@ -3,9 +3,9 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 from array_type import BoolArray, Float64Array
+from image_container import ImageBatch
 from image_tools import ImageSize
 
-from ...frames import VideoFrames
 from ...queries import QueryPoints
 from ..estimate import TrackEstimate
 from ..video_model import VideoTrackingModel
@@ -43,14 +43,14 @@ class AllTrackerVideoTrackingModel(VideoTrackingModel):
     model_size: ImageSize | None
     frame_batch_size: int
 
-    def track(self, frames: VideoFrames, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
+    def track(self, frames: ImageBatch, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
         """
         Track the points of each query frame forward, and backward in both directions.
 
         Parameters
         ----------
-        frames : VideoFrames
-            Frames of the video.
+        frames : ImageBatch
+            RGB frames of the video, all of one size.
         queries : QueryPoints
             Points with their query frames.
         is_bidirectional : bool
@@ -65,7 +65,8 @@ class AllTrackerVideoTrackingModel(VideoTrackingModel):
         estimate: TrackEstimate = TrackEstimate.untracked(0, frame_count, len(queries))
         if not len(queries):
             return estimate
-        frame_adapter: AllTrackerFrameAdapter = AllTrackerFrameAdapter.for_frames(frames.image_size, self.model_size)
+        image_size: ImageSize = AllTrackerFrameAdapter.size_of(frames)
+        frame_adapter: AllTrackerFrameAdapter = AllTrackerFrameAdapter.for_frames(image_size, self.model_size)
         feature_maps: torch.Tensor = self.models.encode(frame_adapter.prepare(frames), self.frame_batch_size)
         model_coordinates: Float64Array = frame_adapter.to_model(queries.coordinates)
         for query_frame in np.unique(queries.frame_indices).tolist():

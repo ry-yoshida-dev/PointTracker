@@ -1,5 +1,6 @@
 import numpy as np
-from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
+from array_type import BoolArray, Float64Array, Int64Array
+from image_container import ImageBatch
 
 from point_tracker import (
     StreamTracker,
@@ -19,7 +20,7 @@ class DelayedDriftingStreamTracker(StreamTracker):
         self._frame_count: int = 0
         self._settled_count: int = 0
 
-    def push(self, frame: UInt8Array, new_coordinates: Float64Array) -> TrackEstimate:
+    def push(self, frame: ImageBatch, new_coordinates: Float64Array) -> TrackEstimate:
         self._query_frames.extend([self._frame_count] * len(new_coordinates))
         self._query_coordinates.extend(new_coordinates)
         self._frame_count += 1

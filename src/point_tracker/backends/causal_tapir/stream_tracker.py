@@ -1,10 +1,10 @@
 from typing import ClassVar
 
 import torch
-from array_type import Float64Array, UInt8Array
+from array_type import Float64Array
+from image_container import ImageBatch
 from image_tools import ImageSize
 
-from ...frames import VideoFrames
 from ..estimate import TrackEstimate
 from ..stream_tracker import StreamTracker
 from ..tapir_logits import TapirLogits
@@ -50,14 +50,14 @@ class CausalTapirStreamTracker(StreamTracker):
         self._history: CausalTapirPointHistory | None = None
         self._frame_count: int = 0
 
-    def push(self, frame: UInt8Array, new_coordinates: Float64Array) -> TrackEstimate:
+    def push(self, frame: ImageBatch, new_coordinates: Float64Array) -> TrackEstimate:
         """
         Add the points queried on the next frame and track every point on it.
 
         Parameters
         ----------
-        frame : UInt8Array
-            RGB values, shape (H, W, 3).
+        frame : ImageBatch
+            The RGB frame, a batch of one.
         new_coordinates : Float64Array
             ``(x, y)`` frame coordinates of the points queried on this frame, shape (M, 2).
 
@@ -66,16 +66,15 @@ class CausalTapirStreamTracker(StreamTracker):
         TrackEstimate
             Every point on this frame.
         """
-        video: VideoFrames = VideoFrames(pixels=frame[None])
         if self._frame_adapter is None:
             model_size: ImageSize = self._configuration.model_size
             self._frame_adapter = TapnetFrameAdapter(
-                image_size=video.image_size,
+                image_size=TapnetFrameAdapter.size_of(frame),
                 model_size=model_size,
                 coordinate_size=model_size,
             )
         frame_adapter: TapnetFrameAdapter = self._frame_adapter
-        model_input: torch.Tensor = frame_adapter.prepare(video)[0]
+        model_input: torch.Tensor = frame_adapter.prepare(frame)[0]
         if len(new_coordinates):
             model_coordinates: Float64Array = frame_adapter.to_model(new_coordinates)
             points: torch.Tensor = torch.from_numpy(model_coordinates[:, ::-1].copy()).float()

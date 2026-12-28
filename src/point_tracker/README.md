@@ -16,7 +16,6 @@ for every backend.
 | [tracker.py](./tracker.py) | `PointTracker`: starts sessions and streams, and tracks the points of a selector in one call. |
 | [session.py](./session.py) | `TrackingSession`: points added on any frame of a video, tracked forward or in both directions. |
 | [stream.py](./stream.py) | `TrackingStream`: frames pushed one by one, returning the frames that settled. |
-| [frames/](./frames/README.md) | Frame inputs and `VideoFrames`. |
 | [queries/](./queries/README.md) | What to track: coordinates, grids, masks and dense selectors. |
 | [results/](./results/README.md) | `PointFrame`, `PointTrajectory` and `PointTracks`, as sessions and streams return them. |
 | [backends/](./backends/README.md) | `TrackerBackend` and how each backend tracks: parameters, models, loader and the `TrackEstimate` they give. |

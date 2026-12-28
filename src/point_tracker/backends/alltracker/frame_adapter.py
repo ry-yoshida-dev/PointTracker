@@ -5,9 +5,9 @@ import numpy as np
 import torch
 import torch.nn.functional as functional
 from array_type import Float64Array
+from image_container import ImageBatch
 from image_tools import ImageSize
 
-from ...frames import VideoFrames
 from ..frame_adapter import FrameAdapter
 
 if TYPE_CHECKING:
@@ -62,14 +62,14 @@ class AllTrackerFrameAdapter(FrameAdapter):
         size: ImageSize = model_size or cls._demo_size(image_size)
         return cls(image_size=image_size, model_size=size, padding=FramePadding.for_size(size.height, size.width))
 
-    def prepare(self, frames: VideoFrames) -> torch.Tensor:
+    def prepare(self, frames: ImageBatch) -> torch.Tensor:
         """
         Resize and pad frames.
 
         Parameters
         ----------
-        frames : VideoFrames
-            Frames of ``image_size``.
+        frames : ImageBatch
+            RGB frames of ``image_size``.
 
         Returns
         -------
@@ -79,7 +79,7 @@ class AllTrackerFrameAdapter(FrameAdapter):
         Raises
         ------
         ValueError
-            If the frames are not of ``image_size``.
+            If the frames are not RGB or not of ``image_size``.
         """
         pixels: torch.Tensor = self._pixel_tensor(frames)
         size: tuple[int, int] = (self.model_size.height, self.model_size.width)

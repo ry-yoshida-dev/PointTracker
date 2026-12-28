@@ -1,9 +1,9 @@
 import numpy as np
 import torch
 from array_type import Float64Array, Int64Array
+from image_container import ImageBatch
 from image_tools import ImageSize
 
-from ...frames import VideoFrames
 from ...queries import QueryPoints
 from ..estimate import TrackEstimate
 from ..video_model import VideoTrackingModel
@@ -49,14 +49,14 @@ class CoTracker3VideoTrackingModel(VideoTrackingModel):
         self._support_points: Float64Array = configuration.support_points(support_grid_size)
         self._frame_batch_size: int = frame_batch_size
 
-    def track(self, frames: VideoFrames, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
+    def track(self, frames: ImageBatch, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
         """
         Track the points through the whole video in one window.
 
         Parameters
         ----------
-        frames : VideoFrames
-            Frames of the video.
+        frames : ImageBatch
+            RGB frames of the video, all of one size.
         queries : QueryPoints
             Points with their query frames.
         is_bidirectional : bool
@@ -68,7 +68,7 @@ class CoTracker3VideoTrackingModel(VideoTrackingModel):
             Estimate of every point on every frame.
         """
         frame_adapter: CoTracker3FrameAdapter = CoTracker3FrameAdapter(
-            image_size=frames.image_size, model_size=self._model_size
+            image_size=CoTracker3FrameAdapter.size_of(frames), model_size=self._model_size
         )
         point_count: int = len(queries)
         query_frames: Int64Array = np.concatenate(

@@ -1,10 +1,11 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+import torch
+from image_container import ImageBatch, ImageInput
 from license_kit import LicenseExpression
 
 from .backends import StreamTracker, VideoTrackingModel
-from .frames import FrameInput, VideoFrames
 from .queries import PointSelector
 from .results import PointTracks
 from .session import TrackingSession
@@ -65,14 +66,14 @@ class PointTracker:
             return self.settings.visibility_threshold
         return self.video_model.default_visibility_threshold
 
-    def start_session(self, frames: Sequence[FrameInput] | VideoFrames) -> TrackingSession:
+    def start_session(self, frames: Sequence[ImageInput] | ImageBatch) -> TrackingSession:
         """
         Start tracking points in a whole video.
 
         Parameters
         ----------
-        frames : Sequence[FrameInput] | VideoFrames
-            Frames of the video in order, all of one size.
+        frames : Sequence[ImageInput] | ImageBatch
+            Frames of the video in order, all of one size; a batch must be RGB.
 
         Returns
         -------
@@ -82,9 +83,11 @@ class PointTracker:
         Raises
         ------
         ValueError
-            If there is no frame or the frames differ in size.
+            If there is no frame, the frames differ in size or a batch is not RGB.
         """
-        video: VideoFrames = frames if isinstance(frames, VideoFrames) else VideoFrames.from_inputs(frames)
+        video: ImageBatch = (
+            frames if isinstance(frames, ImageBatch) else ImageBatch.from_inputs(frames, device=torch.device("cpu"))
+        )
         return TrackingSession(self.video_model, video, self.visibility_threshold)
 
     def start_stream(self) -> TrackingStream:
@@ -107,7 +110,7 @@ class PointTracker:
 
     def track(
         self,
-        frames: Sequence[FrameInput] | VideoFrames,
+        frames: Sequence[ImageInput] | ImageBatch,
         selector: PointSelector,
         frame_index: int = 0,
         is_bidirectional: bool = True,
@@ -117,8 +120,8 @@ class PointTracker:
 
         Parameters
         ----------
-        frames : Sequence[FrameInput] | VideoFrames
-            Frames of the video in order, all of one size.
+        frames : Sequence[ImageInput] | ImageBatch
+            Frames of the video in order, all of one size; a batch must be RGB.
         selector : PointSelector
             Points to track.
         frame_index : int, optional

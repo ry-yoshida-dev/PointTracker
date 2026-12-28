@@ -5,7 +5,8 @@ from types import ModuleType
 import numpy as np
 import pytest
 import torch
-from array_type import Float64Array, UInt8Array
+from array_type import Float64Array
+from image_container import ImageBatch
 from PIL import Image
 
 from point_tracker import (
@@ -14,7 +15,6 @@ from point_tracker import (
     StreamTracker,
     TrackEstimate,
     TrackingStream,
-    VideoFrames,
 )
 from point_tracker.backends.cotracker3.checkpoint_configuration import CoTracker3CheckpointConfiguration
 from point_tracker.backends.cotracker3.model_runtimes import CoTracker3ModelRuntimes
@@ -77,8 +77,8 @@ def open_stream(models: StubModels) -> StreamTracker:
     return CoTracker3StreamTracker(models.runtimes, configuration(4), support_grid_size=0)
 
 
-def frames_of(count: int) -> VideoFrames:
-    return VideoFrames(pixels=np.zeros((count, MODEL_HEIGHT, MODEL_WIDTH, 3), dtype=np.uint8))
+def frames_of(count: int) -> ImageBatch:
+    return ImageBatch.from_tensor(torch.zeros((count, 3, MODEL_HEIGHT, MODEL_WIDTH), dtype=torch.uint8))
 
 
 def test_offline_keeps_query_positions_and_drops_the_support_grid() -> None:
@@ -86,7 +86,7 @@ def test_offline_keeps_query_positions_and_drops_the_support_grid() -> None:
     model: CoTracker3VideoTrackingModel = CoTracker3VideoTrackingModel(
         models.runtimes, configuration(60), support_grid_size=2, frame_batch_size=2
     )
-    session_frames: VideoFrames = frames_of(5)
+    session_frames: ImageBatch = frames_of(5)
     queries: QueryPoints = QueryPoints(frame_indices=np.array([0, 3]), coordinates=np.array([[1.0, 2.0], [5.0, 6.0]]))
     estimate: TrackEstimate = model.track(session_frames, queries, is_bidirectional=True)
     assert estimate.coordinates.shape == (5, 2, 2)
@@ -153,7 +153,7 @@ def test_stream_point_joins_after_a_window_without_points() -> None:
 def test_stream_samples_the_support_of_each_point_once() -> None:
     models: StubModels = StubModels()
     tracker: StreamTracker = open_stream(models)
-    frame: UInt8Array = np.zeros((MODEL_HEIGHT, MODEL_WIDTH, 3), dtype=np.uint8)
+    frame: ImageBatch = frames_of(1)
     for index in range(10):
         tracker.push(frame, np.array([[4.0, 4.0]]) if index in (0, 5) else np.zeros((0, 2)))
     tracker.finish()

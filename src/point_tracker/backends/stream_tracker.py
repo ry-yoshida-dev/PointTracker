@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 
-from array_type import Float64Array, UInt8Array
+from array_type import Float64Array
+from image_container import ImageBatch
 
 from .estimate import TrackEstimate
 
@@ -14,14 +15,14 @@ class StreamTracker(ABC):
     """
 
     @abstractmethod
-    def push(self, frame: UInt8Array, new_coordinates: Float64Array) -> TrackEstimate:
+    def push(self, frame: ImageBatch, new_coordinates: Float64Array) -> TrackEstimate:
         """
         Add the next frame and the points queried on it.
 
         Parameters
         ----------
-        frame : UInt8Array
-            RGB values of the frame, shape (H, W, 3), the size of every frame of the stream.
+        frame : ImageBatch
+            The RGB frame, a batch of one, of the size of every frame of the stream.
         new_coordinates : Float64Array
             ``(x, y)`` pixel coordinates of the points queried on this frame, shape (M, 2); may be empty.
 

@@ -4,8 +4,8 @@ import numpy as np
 import torch
 import torch.nn.functional as functional
 from array_type import Float64Array
+from image_container import ImageBatch
 
-from ...frames import VideoFrames
 from ..frame_adapter import FrameAdapter
 
 
@@ -17,14 +17,14 @@ class CoTracker3FrameAdapter(FrameAdapter):
     The centers of the corner pixels keep their place, so a coordinate scales by ``(model - 1) / (frame - 1)``.
     """
 
-    def prepare(self, frames: VideoFrames) -> torch.Tensor:
+    def prepare(self, frames: ImageBatch) -> torch.Tensor:
         """
         Resize frames to ``model_size``.
 
         Parameters
         ----------
-        frames : VideoFrames
-            Frames of ``image_size``.
+        frames : ImageBatch
+            RGB frames of ``image_size``.
 
         Returns
         -------
@@ -34,7 +34,7 @@ class CoTracker3FrameAdapter(FrameAdapter):
         Raises
         ------
         ValueError
-            If the frames are not of ``image_size``.
+            If the frames are not RGB or not of ``image_size``.
         """
         size: tuple[int, int] = (self.model_size.height, self.model_size.width)
         return functional.interpolate(self._pixel_tensor(frames), size=size, mode="bilinear", align_corners=True)

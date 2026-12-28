@@ -12,8 +12,8 @@ import numpy as np
 import pytest
 import torch
 from array_type import BoolArray, Float64Array
+from image_container import ImageBatch
 from model_downloader import ModelDownloader, WeightsSettings
-from PIL import Image
 from tapnet.tapnext.tapnext_torch import TAPNext
 from tapnet.torch.tapir_model import TAPIR
 
@@ -27,7 +27,6 @@ from point_tracker import (
     TrackerLoader,
     TrackingSession,
     TrackingStream,
-    VideoFrames,
 )
 from point_tracker.weights import CheckpointResolver
 
@@ -50,9 +49,9 @@ def hub_file(name: str) -> Path:
     return CheckpointResolver.resolve(WeightsSettings(name=f"google/tapnet/{name}"), ModelDownloader()).path
 
 
-def model_frames(video: VideoFrames) -> torch.Tensor:
+def model_frames(video: ImageBatch) -> torch.Tensor:
     """Convert the video as the authors' models take it: (T, H, W, 3) in [-1, 1]."""
-    return torch.from_numpy(video.pixels).float() / 255.0 * 2.0 - 1.0
+    return video.pixels.permute(0, 2, 3, 1).float() / 255.0 * 2.0 - 1.0
 
 
 def model_queries(frame_indices: list[int], points: list[tuple[float, float]]) -> torch.Tensor:
@@ -72,7 +71,7 @@ def limited_threads() -> None:
 def test_tapir_matches_the_authors_model(video_path: Path) -> None:
     from tapnet.graphs.tapir.model_loading import TapirModelLoading
 
-    video: VideoFrames = sample_video(video_path, MODEL_SIZE, FRAME_COUNT)
+    video: ImageBatch = sample_video(video_path, MODEL_SIZE, FRAME_COUNT)
     checkpoint: Path = hub_file("bootstapir_checkpoint_v2.pt")
     frame_indices: list[int] = [0] * len(POINTS) + [LATE_FRAME] * len(LATE_POINTS)
     model: torch.nn.Module = TapirModelLoading.build(TapirModelLoading.read_state_dict(checkpoint), is_causal=False)
@@ -100,7 +99,7 @@ def test_tapir_matches_the_authors_model(video_path: Path) -> None:
 def test_causal_tapir_stream_matches_the_authors_online_model(video_path: Path) -> None:
     from tapnet.graphs.tapir.model_loading import TapirModelLoading
 
-    video: VideoFrames = sample_video(video_path, MODEL_SIZE, FRAME_COUNT)
+    video: ImageBatch = sample_video(video_path, MODEL_SIZE, FRAME_COUNT)
     checkpoint: Path = hub_file("causal_bootstapir_checkpoint.pt")
     model: TAPIR = cast(
         "tapir_model.TAPIR", TapirModelLoading.build(TapirModelLoading.read_state_dict(checkpoint), is_causal=True)
@@ -116,9 +115,9 @@ def test_causal_tapir_stream_matches_the_authors_online_model(video_path: Path) 
     )
     stream: TrackingStream = tracker.start_stream()
     selector: CoordinatesPointSelector = CoordinatesPointSelector.from_coordinates(POINTS)
-    settled: list[PointFrame] = list(stream.push(Image.fromarray(video.pixels[0]), selector))
-    for pixels in video.pixels[1:]:
-        settled.extend(stream.push(Image.fromarray(pixels)))
+    settled: list[PointFrame] = list(stream.push(video[0], selector))
+    for index in range(1, len(video)):
+        settled.extend(stream.push(video[index]))
     settled.extend(stream.finish())
 
     np.testing.assert_allclose(
@@ -169,7 +168,7 @@ def test_tapnext_matches_the_authors_model(video_path: Path) -> None:
     from tapnet.graphs.tapnext import TapNextNetwork
     from tapnet.tapnext import tapnext_torch
 
-    video: VideoFrames = sample_video(video_path, MODEL_SIZE, FRAME_COUNT)
+    video: ImageBatch = sample_video(video_path, MODEL_SIZE, FRAME_COUNT)
     checkpoint: Path = hub_file("bootstapnext.pth")
     frame_indices: list[int] = [0] * len(POINTS) + [LATE_FRAME] * len(LATE_POINTS)
     model: TAPNext = tapnext_torch.TAPNext(image_size=MODEL_SIZE)  # type: ignore[no-untyped-call]

@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 
-from ..frames import VideoFrames
+from image_container import ImageBatch
+
 from ..queries import QueryPoints
 from .estimate import TrackEstimate
 
@@ -18,14 +19,14 @@ class VideoTrackingModel(ABC):
     default_visibility_threshold: float
 
     @abstractmethod
-    def track(self, frames: VideoFrames, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
+    def track(self, frames: ImageBatch, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
         """
         Track points through every frame of a video.
 
         Parameters
         ----------
-        frames : VideoFrames
-            Frames of the video.
+        frames : ImageBatch
+            RGB frames of the video, all of one size.
         queries : QueryPoints
             Points with their query frames, all within the video and on the frames.
         is_bidirectional : bool

@@ -7,6 +7,27 @@ the API.
 
 ## [Unreleased]
 
+Tracking results are bit-identical for 8-bit RGB frames, except those of the online CoTracker3 checkpoint over a whole
+video, which differ in the last bits (2e-5 pixels in a test): its frames now have the memory layout streams already had.
+
+### Changed
+
+- **Breaking:** the frames of a video are an `ImageBatch` of `image-container`, in place of `VideoFrames`.
+  `PointTracker.start_session` and `track` take one, or a sequence of images; `TrackingSession.frames`,
+  `VideoTrackingModel.track` and `StreamTracker.push` hold or take one, a stream frame being a batch of one.
+- Transparent PIL frames are composited over white and 16-bit ones scaled down to 8 bits, instead of dropping the alpha
+  channel and clipping.
+
+### Removed
+
+- **Breaking:** `VideoFrames` and `FrameInput`.
+
+  | Before | After |
+  | ------ | ----- |
+  | `FrameInput` | `image_container.ImageInput` |
+  | `VideoFrames.from_inputs(frames)` | `ImageBatch.from_inputs(frames)` |
+  | `VideoFrames(pixels=pixels)`, shape (T, H, W, 3) | `ImageBatch.from_tensor(torch.from_numpy(pixels).permute(0, 3, 1, 2))` |
+
 ## [0.3.0] - 2026-12-28
 
 Needs InferenceEngine 0.6.0.

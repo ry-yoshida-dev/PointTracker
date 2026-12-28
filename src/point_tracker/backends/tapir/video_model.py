@@ -4,9 +4,9 @@ import numpy as np
 import torch
 import torch.nn.functional as functional
 from array_type import Float64Array
+from image_container import ImageBatch
 from image_tools import ImageSize
 
-from ...frames import VideoFrames
 from ...queries import QueryPoints
 from ..estimate import TrackEstimate
 from ..tapir_logits import TapirLogits
@@ -48,14 +48,14 @@ class TapirVideoTrackingModel(VideoTrackingModel):
     frame_batch_size: int
     point_batch_size: int
 
-    def track(self, frames: VideoFrames, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
+    def track(self, frames: ImageBatch, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
         """
         Track every point through the whole video.
 
         Parameters
         ----------
-        frames : VideoFrames
-            Frames of the video.
+        frames : ImageBatch
+            RGB frames of the video, all of one size.
         queries : QueryPoints
             Points with their query frames.
         is_bidirectional : bool
@@ -69,7 +69,7 @@ class TapirVideoTrackingModel(VideoTrackingModel):
         if not len(queries):
             return TrackEstimate.untracked(0, len(frames), 0)
         frame_adapter: TapnetFrameAdapter = TapnetFrameAdapter(
-            image_size=frames.image_size, model_size=self.model_size, coordinate_size=self.model_size
+            image_size=TapnetFrameAdapter.size_of(frames), model_size=self.model_size, coordinate_size=self.model_size
         )
         model_frames: torch.Tensor = frame_adapter.prepare(frames)
         features: dict[ImageSize, tuple[torch.Tensor, torch.Tensor]] = {

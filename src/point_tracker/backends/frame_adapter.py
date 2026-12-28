@@ -4,9 +4,8 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 from array_type import Float64Array
+from image_container import ChannelOrder, ImageBatch
 from image_tools import ImageSize
-
-from ..frames import VideoFrames
 
 
 @dataclass(frozen=True)
@@ -28,15 +27,32 @@ class FrameAdapter(ABC):
     image_size: ImageSize
     model_size: ImageSize
 
+    @staticmethod
+    def size_of(frames: ImageBatch) -> ImageSize:
+        """
+        Give the size of frames that are all of one size.
+
+        Parameters
+        ----------
+        frames : ImageBatch
+            Frames of one size; at least one.
+
+        Returns
+        -------
+        ImageSize
+            Frame size.
+        """
+        return ImageSize(width=frames.sizes.item(0, 0), height=frames.sizes.item(0, 1))
+
     @abstractmethod
-    def prepare(self, frames: VideoFrames) -> torch.Tensor:
+    def prepare(self, frames: ImageBatch) -> torch.Tensor:
         """
         Turn frames into the input of the model.
 
         Parameters
         ----------
-        frames : VideoFrames
-            Frames of ``image_size``.
+        frames : ImageBatch
+            RGB frames of ``image_size``.
 
         Returns
         -------
@@ -46,7 +62,7 @@ class FrameAdapter(ABC):
         Raises
         ------
         ValueError
-            If the frames are not of ``image_size``.
+            If the frames are not RGB or not of ``image_size``.
         """
 
     @abstractmethod
@@ -81,12 +97,14 @@ class FrameAdapter(ABC):
             ``(x, y)`` frame coordinates, same shape.
         """
 
-    def _pixel_tensor(self, frames: VideoFrames) -> torch.Tensor:
-        if frames.image_size != self.image_size:
+    def _pixel_tensor(self, frames: ImageBatch) -> torch.Tensor:
+        if frames.channel_order is not ChannelOrder.RGB:
+            raise ValueError(f"frames must be RGB. got {frames.channel_order}")
+        if frames.is_padded or self.size_of(frames) != self.image_size:
             raise ValueError(
                 f"frames must be {self.image_size.width}x{self.image_size.height}. "
-                + f"got {frames.image_size.width}x{frames.image_size.height}"
+                + f"got {np.unique(frames.sizes, axis=0).tolist()}"
             )
-        # HostUploader.view keeps the zero stride of the first axis of `frame[None]`, for which PyTorch picks another
-        # CPU convolution, so streams would differ from earlier versions in the last bits.
-        return torch.from_numpy(np.require(frames.pixels, requirements=["C", "W"])).permute(0, 3, 1, 2).float()
+        # PyTorch picks the CPU convolution by memory layout, and the last bits of the results depend on it: one layout
+        # for every batch keeps them the same however the frames were given.
+        return frames.pixels.to(device="cpu", dtype=torch.float32, memory_format=torch.channels_last)

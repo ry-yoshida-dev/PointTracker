@@ -1,9 +1,10 @@
 import numpy as np
-from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
+import torch
+from array_type import BoolArray, Float64Array, Int64Array
+from image_container import ImageBatch, ImageInput
 from image_tools import ImageSize
 
 from .backends import StreamTracker, TrackEstimate
-from .frames import FrameInput, VideoFrames
 from .queries import PointSelector
 from .results import PointFrame
 
@@ -97,13 +98,13 @@ class TrackingStream:
         """
         return self._is_finished
 
-    def push(self, frame: FrameInput, selector: PointSelector | None = None) -> tuple[PointFrame, ...]:
+    def push(self, frame: ImageInput, selector: PointSelector | None = None) -> tuple[PointFrame, ...]:
         """
         Track the points on the next frame, optionally adding points queried on it.
 
         Parameters
         ----------
-        frame : FrameInput
+        frame : ImageInput
             Next frame.
         selector : PointSelector | None, optional
             Points to start tracking from this frame.
@@ -120,15 +121,15 @@ class TrackingStream:
         """
         if self._is_finished:
             raise ValueError("the stream is finished.")
-        pixels: UInt8Array = VideoFrames.to_rgb_pixels(frame)
-        frame_size: ImageSize = ImageSize(width=int(pixels.shape[1]), height=int(pixels.shape[0]))
+        image: ImageBatch = ImageBatch.from_inputs([frame], device=torch.device("cpu"))
+        frame_size: ImageSize = ImageSize(width=image.sizes.item(0, 0), height=image.sizes.item(0, 1))
         if self._image_size is not None and frame_size != self._image_size:
             raise ValueError(
                 f"stream frames must be {self._image_size.width}x{self._image_size.height}. "
                 + f"got {frame_size.width}x{frame_size.height}"
             )
         coordinates: Float64Array = np.zeros((0, 2)) if selector is None else selector.resolve(frame_size)
-        estimate: TrackEstimate = self._tracker.push(pixels, coordinates)
+        estimate: TrackEstimate = self._tracker.push(image, coordinates)
         self._image_size = frame_size
         first_id: int = len(self._point_ids)
         self._point_ids.extend(range(first_id, first_id + len(coordinates)))

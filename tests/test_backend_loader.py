@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from image_container import ImageBatch
 from inference_engine import OnnxExportSettings, RuntimeKind, RuntimeSettings
 from license_kit import UNDECLARED_LICENSE, IntendedUse, License, LicenseExpression, UsePolicy, UseRestrictionError
 from model_downloader import ModelDownloader, WeightsSettings
@@ -16,7 +17,6 @@ from point_tracker import (
     TrackerBackend,
     TrackerExporter,
     TrackerLoader,
-    VideoFrames,
 )
 from point_tracker.export import ExportedTrackerModels
 
@@ -48,7 +48,7 @@ def checkpoint_settings(tmp_path: Path) -> PointTrackerSettings:
 
 
 def test_onnx_export_tracks_like_pytorch(
-    checkpoint_settings: PointTrackerSettings, frames: VideoFrames, tmp_path: Path
+    checkpoint_settings: PointTrackerSettings, frames: ImageBatch, tmp_path: Path
 ) -> None:
     selector: CoordinatesPointSelector = CoordinatesPointSelector.from_coordinates([(10.0, 10.0)])
     expected: PointTracks = TrackerLoader.load(checkpoint_settings).track(frames, selector, frame_index=2)

@@ -2,9 +2,9 @@ from typing import ClassVar
 
 import numpy as np
 import torch
-from array_type import BoolArray, Float64Array, Int64Array, UInt8Array
+from array_type import BoolArray, Float64Array, Int64Array
+from image_container import ImageBatch
 
-from ...frames import VideoFrames
 from ..estimate import TrackEstimate
 from ..frame_window import FrameWindow
 from ..stream_tracker import StreamTracker
@@ -59,14 +59,14 @@ class CoTracker3StreamTracker(StreamTracker):
         self._previous: CoTracker3WindowTracks | None = None
         self._settled_count: int = 0
 
-    def push(self, frame: UInt8Array, new_coordinates: Float64Array) -> TrackEstimate:
+    def push(self, frame: ImageBatch, new_coordinates: Float64Array) -> TrackEstimate:
         """
         Encode the next frame, add its points and refine the windows it completes.
 
         Parameters
         ----------
-        frame : UInt8Array
-            RGB values, shape (H, W, 3).
+        frame : ImageBatch
+            The RGB frame, a batch of one.
         new_coordinates : Float64Array
             ``(x, y)`` frame coordinates of the points queried on this frame, shape (M, 2).
 
@@ -75,16 +75,15 @@ class CoTracker3StreamTracker(StreamTracker):
         TrackEstimate
             Every point on the frames settled by this frame.
         """
-        video: VideoFrames = VideoFrames(pixels=frame[None])
         if self._frame_adapter is None:
             self._frame_adapter = CoTracker3FrameAdapter(
-                image_size=video.image_size,
+                image_size=CoTracker3FrameAdapter.size_of(frame),
                 model_size=self._configuration.model_size,
             )
             self._add_points(0, self._support_points, is_support=True)
         frame_adapter: CoTracker3FrameAdapter = self._frame_adapter
         self._add_points(self._window.frame_count, frame_adapter.to_model(new_coordinates), is_support=False)
-        self._window.add(self._models.encode(frame_adapter.prepare(video), 1)[0])
+        self._window.add(self._models.encode(frame_adapter.prepare(frame), 1)[0])
         estimates: list[TrackEstimate] = []
         while self._window.is_complete:
             output: CoTracker3WindowTracks = self._refine_window()

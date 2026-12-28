@@ -1,9 +1,9 @@
 import numpy as np
 from array_type import BoolArray, Float64Array, Int64Array
+from image_container import ChannelOrder, ImageBatch
 from image_tools import ImageSize
 
 from .backends import TrackEstimate, VideoTrackingModel
-from .frames import VideoFrames
 from .queries import PointSelector, QueryPoints
 from .results import PointTracks
 
@@ -17,7 +17,7 @@ class TrackingSession:
     session as context for the others.
     """
 
-    def __init__(self, model: VideoTrackingModel, frames: VideoFrames, visibility_threshold: float) -> None:
+    def __init__(self, model: VideoTrackingModel, frames: ImageBatch, visibility_threshold: float) -> None:
         """
         Open a session over a video.
 
@@ -25,27 +25,38 @@ class TrackingSession:
         ----------
         model : VideoTrackingModel
             Model tracking the video.
-        frames : VideoFrames
-            Frames of the video.
+        frames : ImageBatch
+            RGB frames of the video, all of one size.
         visibility_threshold : float
             Score from which a point counts as visible.
+
+        Raises
+        ------
+        ValueError
+            If there is no frame, the frames differ in size or they are not RGB.
         """
+        if not len(frames):
+            raise ValueError("a video needs at least one frame.")
+        if frames.is_padded:
+            raise ValueError(f"every frame must have the same size. got {np.unique(frames.sizes, axis=0).tolist()}")
+        if frames.channel_order is not ChannelOrder.RGB:
+            raise ValueError(f"frames must be RGB. got {frames.channel_order}")
         self._model: VideoTrackingModel = model
-        self._frames: VideoFrames = frames
+        self._frames: ImageBatch = frames
         self._visibility_threshold: float = visibility_threshold
         self._point_ids: list[int] = []
         self._queries: list[QueryPoints] = []
         self._next_point_id: int = 0
 
     @property
-    def frames(self) -> VideoFrames:
+    def frames(self) -> ImageBatch:
         """
         Frames of the video.
 
         Returns
         -------
-        VideoFrames
-            Video frames.
+        ImageBatch
+            RGB frames, all of one size.
         """
         return self._frames
 
@@ -71,7 +82,7 @@ class TrackingSession:
         ImageSize
             Frame size.
         """
-        return self._frames.image_size
+        return ImageSize(width=self._frames.sizes.item(0, 0), height=self._frames.sizes.item(0, 1))
 
     @property
     def point_ids(self) -> Int64Array:

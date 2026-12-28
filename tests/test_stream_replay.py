@@ -2,8 +2,9 @@ from functools import partial
 
 import numpy as np
 from array_type import Float64Array
+from image_container import ImageBatch
 
-from point_tracker import TrackEstimate, VideoFrames
+from point_tracker import TrackEstimate
 from point_tracker.backends.stream_replay import StreamReplayVideoTrackingModel
 from point_tracker.queries import QueryPoints
 
@@ -15,7 +16,7 @@ QUERIES: QueryPoints = QueryPoints(
 )
 
 
-def test_forward_replay_starts_each_point_on_its_query_frame(frames: VideoFrames) -> None:
+def test_forward_replay_starts_each_point_on_its_query_frame(frames: ImageBatch) -> None:
     estimate: TrackEstimate = StreamReplayVideoTrackingModel(partial(DelayedDriftingStreamTracker, 2), 0.5).track(
         frames, QUERIES, is_bidirectional=False
     )
@@ -26,7 +27,7 @@ def test_forward_replay_starts_each_point_on_its_query_frame(frames: VideoFrames
     assert estimate.visibility_scores[:3, 0].max() == 0.0
 
 
-def test_bidirectional_replay_fills_frames_before_the_query_backwards(frames: VideoFrames) -> None:
+def test_bidirectional_replay_fills_frames_before_the_query_backwards(frames: ImageBatch) -> None:
     estimate: TrackEstimate = StreamReplayVideoTrackingModel(partial(DelayedDriftingStreamTracker, 1), 0.5).track(
         frames, QUERIES, is_bidirectional=True
     )

@@ -1,10 +1,10 @@
 import numpy as np
 from array_type import Float32Array
+from image_container import ImageBatch
 from inference_engine import Array, ModelRuntime
 
 from point_tracker import (
     TrackEstimate,
-    VideoFrames,
     VideoTrackingModel,
 )
 from point_tracker.queries import QueryPoints
@@ -17,7 +17,7 @@ class DriftVideoTrackingModel(VideoTrackingModel):
         self._model: ModelRuntime = model
         self._score: float = score
 
-    def track(self, frames: VideoFrames, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
+    def track(self, frames: ImageBatch, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
         steps: Float32Array = (np.arange(len(frames))[:, None] - queries.frame_indices[None, :]).astype(np.float32)
         offsets: Array = self._model.run({"steps": steps.reshape(-1)})["offsets"].reshape(*steps.shape, 2)
         return TrackEstimate(

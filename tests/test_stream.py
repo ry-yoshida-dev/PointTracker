@@ -1,20 +1,21 @@
 import numpy as np
 import pytest
+from image_container import ImageBatch
 from PIL import Image
 
-from point_tracker import CoordinatesPointSelector, PointFrame, PointTracker, PointTracks, TrackingStream, VideoFrames
+from point_tracker import CoordinatesPointSelector, PointFrame, PointTracker, PointTracks, TrackingStream
 
 from .conftest import STREAM_DELAY
 
 
-def test_stream_settles_frames_after_the_delay(tracker: PointTracker, frames: VideoFrames) -> None:
+def test_stream_settles_frames_after_the_delay(tracker: PointTracker, frames: ImageBatch) -> None:
     stream: TrackingStream = tracker.start_stream()
     settled: list[PointFrame] = []
-    for index, pixels in enumerate(frames):
+    for index in range(len(frames)):
         selector: CoordinatesPointSelector | None = (
             CoordinatesPointSelector.from_coordinates([(5.0, 5.0)]) if index in (0, 3) else None
         )
-        new_frames: tuple[PointFrame, ...] = stream.push(Image.fromarray(pixels), selector)
+        new_frames: tuple[PointFrame, ...] = stream.push(frames[index], selector)
         assert len(new_frames) == (1 if index >= STREAM_DELAY else 0)
         settled.extend(new_frames)
     settled.extend(stream.finish())
@@ -31,17 +32,17 @@ def test_stream_settles_frames_after_the_delay(tracker: PointTracker, frames: Vi
     assert bool(np.isnan(early.coordinates[1]).all()) and not bool(early.is_visible[1])
 
 
-def test_finished_stream_rejects_frames(tracker: PointTracker, frames: VideoFrames) -> None:
+def test_finished_stream_rejects_frames(tracker: PointTracker, frames: ImageBatch) -> None:
     stream: TrackingStream = tracker.start_stream()
-    stream.push(Image.fromarray(frames.pixels[0]))
+    stream.push(frames[0])
     stream.finish()
     assert stream.is_finished
     with pytest.raises(ValueError, match="finished"):
-        stream.push(Image.fromarray(frames.pixels[1]))
+        stream.push(frames[1])
 
 
-def test_stream_rejects_other_frame_size(tracker: PointTracker, frames: VideoFrames) -> None:
+def test_stream_rejects_other_frame_size(tracker: PointTracker, frames: ImageBatch) -> None:
     stream: TrackingStream = tracker.start_stream()
-    stream.push(Image.fromarray(frames.pixels[0]))
+    stream.push(frames[0])
     with pytest.raises(ValueError, match="stream frames"):
         stream.push(Image.new("RGB", (3, 3)))

@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 import torch
 from alltracker.nets.alltracker import Net
+from image_container import ImageBatch
 from model_downloader import ModelDownloader, WeightsSettings
-from PIL import Image
 
 from point_tracker import (
     CoordinatesPointSelector,
@@ -24,7 +24,6 @@ from point_tracker import (
     TrackerLoader,
     TrackingSession,
     TrackingStream,
-    VideoFrames,
 )
 from point_tracker.weights import CheckpointResolver
 
@@ -49,7 +48,7 @@ def checkpoint_path() -> Path:
 
 
 def upstream_tracks(
-    video: VideoFrames, query_frame: int, points: list[tuple[float, float]]
+    video: ImageBatch, query_frame: int, points: list[tuple[float, float]]
 ) -> tuple[np.ndarray, np.ndarray]:
     """Read the authors' dense tracks of a query frame, composed as their demo does, at whole-pixel points."""
     from alltracker.nets.alltracker import Net
@@ -58,7 +57,7 @@ def upstream_tracks(
     loaded: dict[str, dict[str, torch.Tensor]] = torch.load(checkpoint_path(), map_location="cpu", weights_only=True)
     network.load_state_dict(loaded["model"])
     network.eval()
-    frames: torch.Tensor = torch.from_numpy(video.pixels.copy()).permute(0, 3, 1, 2).float()
+    frames: torch.Tensor = video.pixels.float()
 
     flows, visconfs = sliding(network, frames[query_frame:])
     if query_frame > 0:
@@ -98,7 +97,7 @@ def load_tracker() -> PointTracker:
 
 
 def test_offline_matches_the_authors_demo(video_path: Path) -> None:
-    video: VideoFrames = sample_video(video_path, FRAME_SIZE, FRAME_COUNT)
+    video: ImageBatch = sample_video(video_path, FRAME_SIZE, FRAME_COUNT)
     expected_first, first_scores = upstream_tracks(video, 0, POINTS)
     expected_late, late_scores = upstream_tracks(video, LATE_FRAME, LATE_POINTS)
 
@@ -116,15 +115,13 @@ def test_offline_matches_the_authors_demo(video_path: Path) -> None:
 
 
 def test_stream_matches_the_authors_demo(video_path: Path) -> None:
-    video: VideoFrames = sample_video(video_path, FRAME_SIZE, FRAME_COUNT)
+    video: ImageBatch = sample_video(video_path, FRAME_SIZE, FRAME_COUNT)
     expected, _ = upstream_tracks(video, 0, POINTS)
 
     stream: TrackingStream = load_tracker().start_stream()
-    settled: list[PointFrame] = list(
-        stream.push(Image.fromarray(video.pixels[0]), CoordinatesPointSelector.from_coordinates(POINTS))
-    )
-    for pixels in video.pixels[1:]:
-        settled.extend(stream.push(Image.fromarray(pixels)))
+    settled: list[PointFrame] = list(stream.push(video[0], CoordinatesPointSelector.from_coordinates(POINTS)))
+    for index in range(1, len(video)):
+        settled.extend(stream.push(video[index]))
     settled.extend(stream.finish())
 
     np.testing.assert_allclose(np.stack([frame.coordinates for frame in settled]), expected, atol=TOLERANCE_PIXELS)

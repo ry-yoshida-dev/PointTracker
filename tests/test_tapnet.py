@@ -3,10 +3,11 @@ from functools import partial
 import numpy as np
 import pytest
 import torch
-from array_type import Float64Array, UInt8Array
+from array_type import Float64Array
+from image_container import ImageBatch
 from image_tools import ImageSize
 
-from point_tracker import StreamTracker, TrackEstimate, VideoFrames
+from point_tracker import StreamTracker, TrackEstimate
 from point_tracker.backends.stream_replay import StreamReplayVideoTrackingModel
 from point_tracker.backends.tapnet_frame_adapter import TapnetFrameAdapter
 from point_tracker.backends.tapnext.stream_tracker import TapNextStreamTracker
@@ -16,8 +17,8 @@ from point_tracker.queries import QueryPoints
 from .stub_backends import IMAGE_SIZE, SIZE, StubCausalTapir, StubTapir, StubTapNext
 
 
-def frames_of(count: int) -> VideoFrames:
-    return VideoFrames(pixels=np.zeros((count, SIZE, SIZE, 3), dtype=np.uint8))
+def frames_of(count: int) -> ImageBatch:
+    return ImageBatch.from_tensor(torch.zeros((count, 3, SIZE, SIZE), dtype=torch.uint8))
 
 
 def queries_of(frames: list[int], coordinates: list[tuple[float, float]]) -> QueryPoints:
@@ -39,13 +40,13 @@ def test_frame_adapter_maps_pixel_centers_to_half_pixels() -> None:
 
 
 def test_frame_adapter_scales_values_to_minus_one_one() -> None:
-    pixels: UInt8Array = np.full((1, 8, 8, 3), 255, dtype=np.uint8)
-    pixels[0, :, :4] = 0
+    pixels: torch.Tensor = torch.full((1, 3, 8, 8), 255, dtype=torch.uint8)
+    pixels[..., :4] = 0
     frame_adapter: TapnetFrameAdapter = TapnetFrameAdapter(
         image_size=ImageSize(width=8, height=8), model_size=IMAGE_SIZE, coordinate_size=IMAGE_SIZE
     )
 
-    resized: torch.Tensor = frame_adapter.prepare(VideoFrames(pixels=pixels))
+    resized: torch.Tensor = frame_adapter.prepare(ImageBatch.from_tensor(pixels))
 
     assert resized.shape == (1, 3, SIZE, SIZE)
     assert float(resized.min()) == -1.0 and float(resized.max()) == 1.0
@@ -70,7 +71,7 @@ def test_tapir_averages_refinement_levels_over_point_batches(point_batch_size: i
 @pytest.mark.parametrize("point_batch_size", [1, 4])
 def test_causal_tapir_tracks_points_from_the_frame_they_join(point_batch_size: int) -> None:
     tracker: StreamTracker = StubCausalTapir().open_stream(point_batch_size)
-    frame: UInt8Array = np.zeros((SIZE, SIZE, 3), dtype=np.uint8)
+    frame: ImageBatch = frames_of(1)
 
     first: TrackEstimate = tracker.push(frame, np.array([[3.0, 4.0]]))
     tracker.push(frame, np.zeros((0, 2)))
@@ -126,7 +127,7 @@ def test_tapnext_stream_adds_points_on_their_frame() -> None:
     tracker: StreamTracker = TapNextStreamTracker(
         stub.runtimes(), StubTapNext.CONFIGURATION, is_certainty_weighted=False
     )
-    frame: UInt8Array = np.zeros((SIZE, SIZE, 3), dtype=np.uint8)
+    frame: ImageBatch = frames_of(1)
 
     empty: TrackEstimate = tracker.push(frame, np.zeros((0, 2)))
     tracker.push(frame, np.array([[3.0, 4.0]]))

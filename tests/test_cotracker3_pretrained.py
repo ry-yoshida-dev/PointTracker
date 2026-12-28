@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 import torch
 from cotracker.predictor import CoTrackerOnlinePredictor, CoTrackerPredictor
+from image_container import ImageBatch
 from model_downloader import ModelDownloader, WeightsSettings
-from PIL import Image
 
 from point_tracker import (
     CoordinatesPointSelector,
@@ -19,7 +19,6 @@ from point_tracker import (
     TrackerLoader,
     TrackingSession,
     TrackingStream,
-    VideoFrames,
 )
 from point_tracker.weights import CheckpointResolver
 
@@ -38,7 +37,7 @@ def hub_file(name: str) -> str:
 
 def test_offline_matches_the_authors_predictor(video_path: Path) -> None:
 
-    video: VideoFrames = sample_video(video_path, FRAME_SIZE, 12)
+    video: ImageBatch = sample_video(video_path, FRAME_SIZE, 12)
     tracker: PointTracker = TrackerLoader.load(
         PointTrackerSettings(
             backend=TrackerBackend.COTRACKER3, weights=WeightsSettings(name="facebook/cotracker3/scaled_offline.pth")
@@ -49,7 +48,7 @@ def test_offline_matches_the_authors_predictor(video_path: Path) -> None:
     session.add_points(5, CoordinatesPointSelector.from_coordinates(POINTS[2:]))
     tracks: PointTracks = session.track()
     queries: torch.Tensor = torch.tensor([[0.0, *POINTS[0]], [0.0, *POINTS[1]], [5.0, *POINTS[2]]])[None]
-    video_tensor: torch.Tensor = torch.from_numpy(video.pixels.copy()).permute(0, 3, 1, 2).float()[None]
+    video_tensor: torch.Tensor = video.pixels.float()[None]
     predictor: CoTrackerPredictor = CoTrackerPredictor(checkpoint=hub_file("scaled_offline.pth"))  # type: ignore[no-untyped-call]
     outputs: tuple[torch.Tensor, torch.Tensor] = predictor(video_tensor, queries)
     expected, expected_visible = outputs
@@ -60,7 +59,7 @@ def test_offline_matches_the_authors_predictor(video_path: Path) -> None:
 @pytest.mark.parametrize("frame_count", [6, 24])
 def test_stream_matches_the_authors_online_predictor(video_path: Path, frame_count: int) -> None:
 
-    video: VideoFrames = sample_video(video_path, FRAME_SIZE, frame_count)
+    video: ImageBatch = sample_video(video_path, FRAME_SIZE, frame_count)
     tracker: PointTracker = TrackerLoader.load(
         PointTrackerSettings(
             backend=TrackerBackend.COTRACKER3, weights=WeightsSettings(name="facebook/cotracker3/scaled_online.pth")
@@ -68,14 +67,14 @@ def test_stream_matches_the_authors_online_predictor(video_path: Path, frame_cou
     )
     stream: TrackingStream = tracker.start_stream()
     settled: list[PointFrame] = []
-    for index, pixels in enumerate(video):
+    for index in range(len(video)):
         selector: CoordinatesPointSelector | None = (
             CoordinatesPointSelector.from_coordinates(POINTS) if index == 0 else None
         )
-        settled.extend(stream.push(Image.fromarray(pixels), selector))
+        settled.extend(stream.push(video[index], selector))
     settled.extend(stream.finish())
     predictor: CoTrackerOnlinePredictor = CoTrackerOnlinePredictor(checkpoint=hub_file("scaled_online.pth"))  # type: ignore[no-untyped-call]
-    video_tensor: torch.Tensor = torch.from_numpy(video.pixels.copy()).permute(0, 3, 1, 2).float()[None]
+    video_tensor: torch.Tensor = video.pixels.float()[None]
     predictor(video_chunk=video_tensor, is_first_step=True, queries=torch.tensor([[0.0, *p] for p in POINTS])[None])
     step: int = predictor.step
     outputs: tuple[torch.Tensor, torch.Tensor] = (torch.zeros(0), torch.zeros(0))

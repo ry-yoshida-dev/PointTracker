@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 from array_type import Float64Array, UInt8Array
+from image_container import ImageBatch
+from image_tools import ImageSize
 from PIL import Image
 
 from point_tracker import (
@@ -11,15 +13,16 @@ from point_tracker import (
     QueryPoints,
     TrackEstimate,
     TrackRenderer,
-    VideoFrames,
 )
 
+from .conftest import FRAME_HEIGHT, FRAME_WIDTH
 
-def tracks_of(tracker: PointTracker, frames: VideoFrames) -> PointTracks:
+
+def tracks_of(tracker: PointTracker, frames: ImageBatch) -> PointTracks:
     return tracker.track(frames, CoordinatesPointSelector.from_coordinates([(5.0, 5.0), (8.0, 20.0)]), frame_index=1)
 
 
-def test_select_and_frames(tracker: PointTracker, frames: VideoFrames) -> None:
+def test_select_and_frames(tracker: PointTracker, frames: ImageBatch) -> None:
     tracks: PointTracks = tracks_of(tracker, frames)
     selected: PointTracks = tracks.select(np.array([1]))
     np.testing.assert_array_equal(selected.point_ids, [1])
@@ -31,13 +34,13 @@ def test_select_and_frames(tracker: PointTracker, frames: VideoFrames) -> None:
         tracks.frame(len(frames))
 
 
-def test_points_conversion(tracker: PointTracker, frames: VideoFrames) -> None:
+def test_points_conversion(tracker: PointTracker, frames: ImageBatch) -> None:
     tracks: PointTracks = tracks_of(tracker, frames)
     np.testing.assert_allclose(tracks.frame(1).to_points().value, [[5.0, 5.0], [8.0, 20.0]])
     assert len(tracks.trajectory(0).to_points()) == len(frames)
 
 
-def test_visible_point_needs_coordinates(frames: VideoFrames) -> None:
+def test_visible_point_needs_coordinates(frames: ImageBatch) -> None:
     with pytest.raises(ValueError, match="visible point"):
         PointTracks(
             point_ids=np.array([0]),
@@ -45,16 +48,16 @@ def test_visible_point_needs_coordinates(frames: VideoFrames) -> None:
             coordinates=np.full((1, 1, 2), np.nan),
             visibility_scores=np.ones((1, 1)),
             is_visible=np.ones((1, 1), dtype=bool),
-            image_size=frames.image_size,
+            image_size=ImageSize(width=FRAME_WIDTH, height=FRAME_HEIGHT),
         )
 
 
-def test_renderer_draws_visible_points(tracker: PointTracker, frames: VideoFrames) -> None:
+def test_renderer_draws_visible_points(tracker: PointTracker, frames: ImageBatch) -> None:
     tracks: PointTracks = tracks_of(tracker, frames)
-    blank: UInt8Array = np.zeros_like(frames.pixels)
-    drawing: UInt8Array = TrackRenderer(trail_length=3).render(Image.fromarray(blank[0]), tracks, 3)
+    blank: Image.Image = Image.new("RGB", (FRAME_WIDTH, FRAME_HEIGHT))
+    drawing: UInt8Array = TrackRenderer(trail_length=3).render(blank, tracks, 3)
     assert drawing.any()
-    assert not blank.any()
+    assert not np.asarray(blank).any()
 
 
 def estimate_of(first_frame_index: int, x: list[list[float]]) -> TrackEstimate:
@@ -112,7 +115,7 @@ def test_with_backward_fills_frames_before_each_query_frame() -> None:
     assert forward.with_backward(first, track_reversed) is forward and len(reversed_queries) == 1
 
 
-def test_select_rejects_repeated_points(tracker: PointTracker, frames: VideoFrames) -> None:
+def test_select_rejects_repeated_points(tracker: PointTracker, frames: ImageBatch) -> None:
     tracks: PointTracks = tracks_of(tracker, frames)
 
     np.testing.assert_array_equal(tracks.select(np.array([1, 0])).point_ids, [1, 0])
@@ -120,7 +123,7 @@ def test_select_rejects_repeated_points(tracker: PointTracker, frames: VideoFram
         tracks.select(np.array([1, 1]))
 
 
-def test_from_frames_gives_late_points_no_position(frames: VideoFrames) -> None:
+def test_from_frames_gives_late_points_no_position(frames: ImageBatch) -> None:
     def frame_of(index: int, point_count: int) -> PointFrame:
         return PointFrame(
             frame_index=index,
@@ -128,7 +131,7 @@ def test_from_frames_gives_late_points_no_position(frames: VideoFrames) -> None:
             coordinates=np.full((point_count, 2), float(index)),
             visibility_scores=np.ones(point_count),
             is_visible=np.ones(point_count, dtype=bool),
-            image_size=frames.image_size,
+            image_size=ImageSize(width=FRAME_WIDTH, height=FRAME_HEIGHT),
         )
 
     tracks: PointTracks = PointTracks.from_frames([frame_of(0, 1), frame_of(1, 2)], np.array([0, 1]))

@@ -4,7 +4,6 @@ Points followed through videos and live streams by CoTracker3, TAPIR, TAPNext an
 
 from .backends import StreamTracker, TrackerBackend, TrackEstimate, VideoTrackingModel
 from .export import TrackerExporter
-from .frames import FrameInput, VideoFrames
 from .loader import TrackerLoader
 from .queries import (
     CoordinatesPointSelector,
@@ -27,7 +26,6 @@ __all__ = [
     "TRACKER_WEIGHTS",
     "CoordinatesPointSelector",
     "DensePointSelector",
-    "FrameInput",
     "GridLayout",
     "GridPointSelector",
     "MaskPointSelector",
@@ -46,6 +44,5 @@ __all__ = [
     "TrackerLoader",
     "TrackingSession",
     "TrackingStream",
-    "VideoFrames",
     "VideoTrackingModel",
 ]

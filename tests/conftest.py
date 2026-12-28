@@ -4,10 +4,13 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import torch
+from array_type import UInt8Array
+from image_container import ImageBatch
 from license_kit import UNDECLARED_LICENSE
 from model_downloader import WeightsSettings
 
-from point_tracker import PointTracker, PointTrackerSettings, TrackerBackend, VideoFrames
+from point_tracker import PointTracker, PointTrackerSettings, TrackerBackend
 
 from .drifting import DelayedDriftingStreamTracker, DriftingVideoTrackingModel
 
@@ -34,9 +37,10 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 
 
 @pytest.fixture
-def frames() -> VideoFrames:
+def frames() -> ImageBatch:
     generator: np.random.Generator = np.random.default_rng(0)
-    return VideoFrames(pixels=generator.integers(0, 256, (FRAME_COUNT, FRAME_HEIGHT, FRAME_WIDTH, 3), dtype=np.uint8))
+    pixels: UInt8Array = generator.integers(0, 256, (FRAME_COUNT, 3, FRAME_HEIGHT, FRAME_WIDTH), dtype=np.uint8)
+    return ImageBatch.from_tensor(torch.from_numpy(pixels))
 
 
 @pytest.fixture
