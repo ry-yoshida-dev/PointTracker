@@ -1,13 +1,13 @@
 from dataclasses import dataclass, field
 from typing import ClassVar, override
 
-from inference_engine import ExportManifest
+from inference_engine import ExportedModels
 
 from ..backends import TrackerBackend
 
 
 @dataclass(frozen=True, kw_only=True)
-class TrackerExportManifest(ExportManifest):
+class ExportedTrackerModels(ExportedModels):
     """
     What an export directory holds: the backend, the runtime and names of its models, and their configuration.
 
@@ -24,7 +24,7 @@ class TrackerExportManifest(ExportManifest):
         for messages when the catalog does not declare it; None for exports made before it was recorded.
     """
 
-    MANIFEST_FILE: ClassVar[str] = "point_tracker_export.json"
+    FILE_NAME: ClassVar[str] = "point_tracker_export.json"
     EXPORT_KIND: ClassVar[str] = "point tracker"
 
     backend: TrackerBackend

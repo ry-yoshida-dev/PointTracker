@@ -18,7 +18,7 @@ from point_tracker import (
     TrackerLoader,
     VideoFrames,
 )
-from point_tracker.export import TrackerExportManifest
+from point_tracker.export import ExportedTrackerModels
 
 from .drift_backend import DriftLoader
 
@@ -54,9 +54,9 @@ def test_onnx_export_tracks_like_pytorch(
     expected: PointTracks = TrackerLoader.load(checkpoint_settings).track(frames, selector, frame_index=2)
     export_directory: Path = tmp_path / "export"
     TrackerExporter.export(checkpoint_settings, export_directory)
-    manifest: TrackerExportManifest = TrackerExportManifest.read(export_directory)
-    assert manifest.runtime is RuntimeKind.ONNX and manifest.configuration == {"score": 0.75}
-    assert manifest.source_weights == "drift.pth"
+    exported_models: ExportedTrackerModels = ExportedTrackerModels.read(export_directory)
+    assert exported_models.runtime is RuntimeKind.ONNX and exported_models.configuration == {"score": 0.75}
+    assert exported_models.source_weights == "drift.pth"
     onnx_settings: PointTrackerSettings = dataclasses.replace(
         checkpoint_settings,
         weights=WeightsSettings(name=str(export_directory)),
@@ -67,7 +67,7 @@ def test_onnx_export_tracks_like_pytorch(
     np.testing.assert_allclose(actual.visibility_scores, 0.75)
 
 
-def test_manifest_of_an_earlier_export_is_read(tmp_path: Path) -> None:
+def test_exported_models_of_an_earlier_export_is_read(tmp_path: Path) -> None:
     document: str = """{
   "backend": "tapnext",
   "runtime": "triton",
@@ -80,9 +80,9 @@ def test_manifest_of_an_earlier_export_is_read(tmp_path: Path) -> None:
 """
     (tmp_path / "point_tracker_export.json").write_text(document, encoding="utf-8")
 
-    manifest: TrackerExportManifest = TrackerExportManifest.read(tmp_path)
+    exported_models: ExportedTrackerModels = ExportedTrackerModels.read(tmp_path)
 
-    assert manifest == TrackerExportManifest(
+    assert exported_models == ExportedTrackerModels(
         backend=TrackerBackend.TAPNEXT,
         runtime=RuntimeKind.TRITON,
         graph_names={"step": "tapnextpp_step", "certainty": "tapnextpp_certainty"},
@@ -96,11 +96,11 @@ def test_triton_export_names_models_after_the_checkpoint(
 ) -> None:
     TrackerExporter.export(checkpoint_settings, tmp_path, OnnxExportSettings(runtime=RuntimeKind.TRITON))
 
-    manifest: TrackerExportManifest = TrackerExportManifest.read(tmp_path)
+    exported_models: ExportedTrackerModels = ExportedTrackerModels.read(tmp_path)
 
-    assert manifest.runtime is RuntimeKind.TRITON
-    assert set(manifest.graph_names.values()) == {f"drift_{role}" for role in manifest.graph_names}
-    for name in manifest.graph_names.values():
+    assert exported_models.runtime is RuntimeKind.TRITON
+    assert set(exported_models.graph_names.values()) == {f"drift_{role}" for role in exported_models.graph_names}
+    for name in exported_models.graph_names.values():
         assert (tmp_path / "model_repository" / name / "1" / "model.onnx").is_file()
 
 
@@ -175,12 +175,12 @@ def test_use_of_an_export_is_checked_for_the_checkpoint_it_was_made_from(
 ) -> None:
     export_directory: Path = tmp_path / "tapir-panning"  # not taken for the weights of that name
     TrackerExporter.export(checkpoint_settings, export_directory)
-    manifest_path: Path = export_directory / TrackerExportManifest.MANIFEST_FILE
-    document: dict[str, object] = json.loads(manifest_path.read_text(encoding="utf-8"))
+    exported_models_path: Path = export_directory / ExportedTrackerModels.FILE_NAME
+    document: dict[str, object] = json.loads(exported_models_path.read_text(encoding="utf-8"))
     del document["source_weights"]  # as in exports made before it was recorded
     if source_weights is not None:
         document["source_weights"] = source_weights
-    manifest_path.write_text(json.dumps(document), encoding="utf-8")
+    exported_models_path.write_text(json.dumps(document), encoding="utf-8")
     onnx_settings: PointTrackerSettings = dataclasses.replace(
         checkpoint_settings,
         weights=WeightsSettings(name=str(export_directory)),

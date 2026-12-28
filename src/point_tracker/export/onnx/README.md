@@ -10,4 +10,4 @@ The ONNX export of a checkpoint, the same for every backend, through the exporte
 | Component | Description |
 | --------- | ----------- |
 | [exporter.py](./exporter.py) | `TrackerExporter`: loads the checkpoint of settings and exports it. |
-| [source.py](./source.py) | `TrackerOnnxSource`: the models and manifest of a loaded checkpoint, as the exporter takes them. |
+| [source.py](./source.py) | `TrackerOnnxSource`: the models and record of a loaded checkpoint, as the exporter takes them. |

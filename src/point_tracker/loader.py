@@ -2,11 +2,11 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from inference_engine import ExportManifestFile, RuntimeKind
+from inference_engine import JsonObject, RuntimeKind
 from license_kit import LicenseExpression
 from model_downloader import DownloadedModel, ModelDownloader
 
-from .export import TrackerExportManifest
+from .export import ExportedTrackerModels
 from .settings import PointTrackerSettings
 from .tracker import PointTracker
 from .weights import TRACKER_WEIGHTS, CheckpointResolver
@@ -70,20 +70,24 @@ class TrackerLoader:
                 return PointTracker(settings, video_model, checkpoint.license, open_stream)
             case RuntimeKind.ONNX | RuntimeKind.TRITON:
                 directory: Path = Path(settings.weights.name)
-                manifest: TrackerExportManifest = TrackerExportManifest.read(directory)
-                manifest.check_runtime(settings.execution.runtime, directory)
-                if manifest.backend is not settings.backend:
+                exported_models: ExportedTrackerModels = ExportedTrackerModels.read(directory)
+                exported_models.check_runtime(settings.execution.runtime, directory)
+                if exported_models.backend is not settings.backend:
                     raise ValueError(
-                        f"{directory} was exported with backend {manifest.backend}, not {settings.backend}."
+                        f"{directory} was exported with backend {exported_models.backend}, not {settings.backend}."
                     )
                 # The path of an export made before its checkpoint was recorded is no name of the catalog.
-                source: str = str(directory.absolute()) if manifest.source_weights is None else manifest.source_weights
+                source: str = (
+                    str(directory.absolute())
+                    if exported_models.source_weights is None
+                    else exported_models.source_weights
+                )
                 license: LicenseExpression = downloader.check_use(
                     TRACKER_WEIGHTS, replace(settings.weights, name=source)
                 )
                 video_model, open_stream = backend_loader.load_export(
                     directory,
-                    manifest.graph_names,
-                    ExportManifestFile(path=directory / manifest.MANIFEST_FILE, values=manifest.configuration),
+                    exported_models.graph_names,
+                    JsonObject(path=directory / exported_models.FILE_NAME, values=exported_models.configuration),
                 )
                 return PointTracker(settings, video_model, license, open_stream)

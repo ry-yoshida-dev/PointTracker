@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from dataclass_initializer import DataclassInitializer
 from image_tools import ImageSize
 from inference_engine import (
-    ExportManifestFile,
+    JsonObject,
     ModelRuntime,
     OnnxModelSource,
     RuntimeSettings,
@@ -85,7 +85,7 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
         )
 
     def load_export(
-        self, directory: Path, model_names: Mapping[str, str], configuration: ExportManifestFile
+        self, directory: Path, model_names: Mapping[str, str], configuration: JsonObject
     ) -> tuple[VideoTrackingModel, Callable[[], StreamTracker] | None]:
         """
         Load the tracking models of an export, run by ONNX Runtime or a Triton server.
@@ -96,7 +96,7 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
             Export directory.
         model_names : Mapping[str, str]
             Recorded name of every model, by role.
-        configuration : ExportManifestFile
+        configuration : JsonObject
             Recorded fields of ``CONFIGURATION``.
 
         Returns

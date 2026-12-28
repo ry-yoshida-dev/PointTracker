@@ -7,7 +7,7 @@ from model_downloader import DownloadedModel, ModelDownloader
 
 from ...settings import PointTrackerSettings
 from ...weights import CheckpointResolver
-from ..manifest import TrackerExportManifest
+from ..models import ExportedTrackerModels
 from .source import TrackerOnnxSource
 
 if TYPE_CHECKING:
@@ -29,7 +29,7 @@ class TrackerExporter:
         export_settings: OnnxExportSettings | None = None,
         *,
         model_downloader: ModelDownloader | None = None,
-    ) -> TrackerExportManifest:
+    ) -> ExportedTrackerModels:
         """
         Export the checkpoint of ``settings``, with ``parameters`` applied. Exporting needs the ``onnx`` extra.
 
@@ -49,8 +49,8 @@ class TrackerExporter:
 
         Returns
         -------
-        TrackerExportManifest
-            Manifest saved in ``directory``.
+        ExportedTrackerModels
+            Exported models, as recorded in ``directory``.
 
         Raises
         ------

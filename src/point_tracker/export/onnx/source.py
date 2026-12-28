@@ -6,13 +6,13 @@ from typing import override
 from inference_engine import OnnxCheckpointSource, OnnxModelSource, RuntimeKind
 
 from ...backends import TrackerBackend
-from ..manifest import TrackerExportManifest
+from ..models import ExportedTrackerModels
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
-class TrackerOnnxSource(OnnxCheckpointSource[TrackerExportManifest]):
+class TrackerOnnxSource(OnnxCheckpointSource[ExportedTrackerModels]):
     """
-    What is exported of a loaded checkpoint: every model it is split into, and what its manifest records.
+    What is exported of a loaded checkpoint: every model it is split into, and what its record records.
 
     Attributes
     ----------
@@ -38,7 +38,7 @@ class TrackerOnnxSource(OnnxCheckpointSource[TrackerExportManifest]):
     @override
     def save_companions(self, directory: Path, runtime: RuntimeKind, model_names: Mapping[str, str]) -> None:
         """
-        Save nothing: the manifest holds the configuration.
+        Save nothing: the record holds the configuration.
 
         Parameters
         ----------
@@ -51,8 +51,8 @@ class TrackerOnnxSource(OnnxCheckpointSource[TrackerExportManifest]):
         """
 
     @override
-    def manifest(self, runtime: RuntimeKind, model_names: Mapping[str, str]) -> TrackerExportManifest:
-        return TrackerExportManifest(
+    def exported_models(self, runtime: RuntimeKind, model_names: Mapping[str, str]) -> ExportedTrackerModels:
+        return ExportedTrackerModels(
             runtime=runtime,
             backend=self.backend,
             graph_names=dict(model_names),
