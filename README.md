@@ -26,8 +26,8 @@ Add the package with the extra of each backend you use (`cotracker`, `tapnet`, `
 `triton` for those runtimes:
 
 ```bash
-pip install "point-tracker[cotracker]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/
-pip install "point-tracker[tapnet,onnx]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/
+uv pip install "point-tracker[cotracker]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/
+uv pip install "point-tracker[tapnet,onnx]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/
 ```
 
 Releases are published to the [ry-yoshida-dev package index](https://ry-yoshida-dev.github.io/python-index/simple/),
