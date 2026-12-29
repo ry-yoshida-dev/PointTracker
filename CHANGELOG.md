@@ -7,6 +7,8 @@ the API.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-29
+
 ### Changed
 
 - Needs ImageContainer 0.5.1, ImageTools 0.3.0, InferenceEngine 0.8.0 and ModelDownloader 0.6.0.
