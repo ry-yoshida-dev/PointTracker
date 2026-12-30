@@ -6,7 +6,9 @@ from typing import TYPE_CHECKING, ClassVar
 import torch
 from image_tools import ImageSize
 from inference_engine import ModelRuntime, OnnxModelSource
+from model_downloader import WeightFormat
 
+from ..checkpoint_format import CheckpointFormat
 from ..loader import BackendLoader
 from ..offline_model import OfflineTrackingModel
 from ..online_model import OnlineTrackingModel
@@ -17,12 +19,12 @@ from .online_model import TapNextOnlineTrackingModel
 from .parameters import TapNextParameters
 
 if TYPE_CHECKING:
-    from tapnet.graphs.tapnext import TapNextGraphs
+    from tapnet.graphs.tapnext import TapNextGraphs, TapNextNetwork
 
 
 class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointConfiguration]):
     """
-    Loads BootsTAPNext and TAPNext++ checkpoints with ``tapnet.graphs`` of the ``tapnet`` package.
+    Loads BootsTAPNext, TAPNext++ and VimoTracker-Fast checkpoints with ``tapnet.graphs`` of the ``tapnet`` package.
 
     They track online, and whole videos as the authors evaluate them.
     """
@@ -38,8 +40,8 @@ class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointCon
         Parameters
         ----------
         checkpoint : Path
-            ``bootstapnext.pth``, ``tapnextpp_ckpt.pt`` or ``tapnextpp_512.ckpt`` of ``google/tapnet``, or a
-            checkpoint like them.
+            ``bootstapnext.pth``, ``tapnextpp_ckpt.pt`` or ``tapnextpp_512.ckpt`` of ``google/tapnet``,
+            ``student_tapnextpp.safetensors`` of ``CompVis/vimo-tracker``, or a checkpoint like them.
 
         Returns
         -------
@@ -51,10 +53,13 @@ class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointCon
         ModuleNotFoundError
             If the ``tapnet`` extra is not installed.
         """
-        from tapnet.graphs.tapnext import TapNextGraphs
+        from tapnet.graphs.tapnext import TapNextCertainty, TapNextGraphs, TapNextStep
 
         size: ImageSize = self._parameters.model_size.size or TapNextCheckpointConfiguration.DEFAULT_MODEL_SIZE
-        graphs: TapNextGraphs = TapNextGraphs.from_checkpoint(checkpoint, frame_size=(size.height, size.width))
+        graphs: TapNextGraphs = TapNextGraphs(
+            step=TapNextStep(self._network(checkpoint), (size.height, size.width)).eval(),
+            certainty=TapNextCertainty().eval(),
+        )
         convolution_shape: torch.Size = graphs.step.initial_state(1).video_convolution_state.shape
         coordinate_height, coordinate_width = graphs.conventions.coordinate_space_size
         configuration: TapNextCheckpointConfiguration = TapNextCheckpointConfiguration(
@@ -99,6 +104,18 @@ class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointCon
             TapNextOfflineTrackingModel(models, configuration, is_weighted),
             partial(TapNextOnlineTrackingModel, models, configuration, is_weighted),
         )
+
+    @staticmethod
+    def _network(checkpoint: Path) -> "TapNextNetwork":
+        from tapnet.graphs.tapnext import TapNextConfig, TapNextNetwork
+
+        if CheckpointFormat.of(checkpoint.name) is not WeightFormat.SAFETENSORS:
+            return TapNextNetwork.from_checkpoint(checkpoint)
+        from safetensors.torch import load_file  # pyright: ignore[reportUnknownVariableType]
+
+        network: TapNextNetwork = TapNextNetwork(TapNextConfig())
+        network.load_state_dict(load_file(checkpoint))
+        return network.eval()
 
     def _sources(self, graphs: "TapNextGraphs") -> dict[str, OnnxModelSource]:
         step_inputs: dict[str, torch.Tensor] = graphs.step.example_inputs(self.EXAMPLE_POINT_COUNT)

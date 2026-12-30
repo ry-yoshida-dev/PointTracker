@@ -16,8 +16,8 @@ published, is `Permission.UNSPECIFIED` in the weights rather than guessed:
 
 | Terms | Checkpoints | Source | Commercial use | Non-research use |
 | ----- | ----------- | ------ | -------------- | ---------------- |
-| CC BY-NC 4.0 | CoTracker3 | model card of `facebook/cotracker3` | prohibited | allowed |
-| Apache-2.0 | TAPIR, BootsTAPIR, BootsTAPNext, TAPNext++ | model card of `google/tapnet` | allowed | allowed |
+| CC BY-NC 4.0 | CoTracker3, VimoTracker-Fast | model cards of `facebook/cotracker3` and `CompVis/vimo-tracker` | prohibited | allowed |
+| Apache-2.0 | TAPIR, BootsTAPIR, BootsTAPNext, TAPNext++, on which VimoTracker-Fast builds | model card of `google/tapnet` | allowed | allowed |
 | MIT | AllTracker | model card of `aharley/alltracker` | allowed | allowed |
 | ImageNet-1K (backbone pre-training) | `alltracker`, `alltracker-kubric` | `license_kit.DatasetTerms` | unspecified | unspecified |
 | Unestablished training data | all but `tapir-panning`, `alltracker-kubric` and `alltracker-tiny-kubric` | unpublished real videos, or datasets `license_kit` defines no terms for | unspecified | unspecified |
@@ -32,11 +32,12 @@ published in an Apache-2.0 repository without separate ones.
 | [cotracker3/](./cotracker3/README.md) | CoTracker3, offline and online. |
 | [tapir/](./tapir/README.md) | TAPIR and BootsTAPIR, offline. |
 | [causal_tapir/](./causal_tapir/README.md) | Causal BootsTAPIR, online. |
-| [tapnext/](./tapnext/README.md) | BootsTAPNext and TAPNext++, offline and online. |
+| [tapnext/](./tapnext/README.md) | BootsTAPNext, TAPNext++ and VimoTracker-Fast, offline and online. |
 | [alltracker/](./alltracker/README.md) | AllTracker, dense flow read at the queried points. |
 | [backend.py](./backend.py) | `TrackerBackend`: the backends, each giving its `loader`. |
 | [weights.py](./weights.py) | `TRACKER_WEIGHTS`: the catalog of the checkpoints of every backend. |
 | [tapnet_weights.py](./tapnet_weights.py) | `TAPNET_WEIGHTS`: the checkpoints of `google/tapnet`, which TAPIR, causal TAPIR and TAPNext share. |
+| [checkpoint_format.py](./checkpoint_format.py) | `CheckpointFormat`: tells safetensors from pickled checkpoints by the file name. |
 | [checkpoint_repository.py](./checkpoint_repository.py) | `CheckpointRepository`: a pinned Hub repository, declaring each of its checkpoints. |
 | [unestablished_training_data.py](./unestablished_training_data.py) | `UNESTABLISHED_TRAINING_DATA`: the terms of training data that is unpublished or that `license_kit` does not define. |
 | [offline_model.py](./offline_model.py) | `OfflineTrackingModel`: what a backend implements to track a whole video. |

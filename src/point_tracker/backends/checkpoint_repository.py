@@ -2,13 +2,15 @@ from dataclasses import dataclass
 
 from file_downloader import HuggingFaceSource, RemoteFile
 from license_kit import DatasetTerms, LicenseExpression, WorkOrigin
-from model_downloader import ModelWeights, WeightFormat
+from model_downloader import ModelWeights
+
+from .checkpoint_format import CheckpointFormat
 
 
 @dataclass(frozen=True, kw_only=True)
 class CheckpointRepository:
     """
-    One commit of a Hugging Face repository holding several PyTorch checkpoints, declared as catalog weights one by one.
+    One commit of a Hugging Face repository holding checkpoints, declared as catalog weights one by one.
 
     Attributes
     ----------
@@ -40,7 +42,7 @@ class CheckpointRepository:
         name : str
             Name of the weights in the catalog.
         filename : str
-            Checkpoint file at the root of the repository, pickled by ``torch.save``.
+            Checkpoint file at the root of the repository, whose suffix tells its format.
         sha256 : str
             Digest of the file.
         size_bytes : int
@@ -56,7 +58,7 @@ class CheckpointRepository:
         Returns
         -------
         ModelWeights
-            Weights downloaded at the pinned commit, verified and scanned.
+            Weights downloaded at the pinned commit and verified, and scanned if pickled.
 
         Raises
         ------
@@ -73,7 +75,7 @@ class CheckpointRepository:
                 sha256=sha256,
                 size_bytes=size_bytes,
             ),
-            weight_format=WeightFormat.PICKLE,
+            weight_format=CheckpointFormat.of(filename),
             weights_license=weights_license,
             origin=origin,
             training_datasets=training_datasets,

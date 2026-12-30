@@ -1,4 +1,4 @@
-"""TAPIR, causal BootsTAPIR and BootsTAPNext on released checkpoints against the authors' models.
+"""TAPIR, causal BootsTAPIR, BootsTAPNext and VimoTracker-Fast on released checkpoints against the authors' models.
 
 Runs with ``--run-slow`` and needs the ``tapnet`` extra. Frames are read at the model size, so the authors' models
 see the same pixels, and coordinates differ only by the half pixel of their convention.
@@ -14,6 +14,7 @@ import torch
 from array_type import BoolArray, Float64Array
 from image_container import ImageBatch
 from model_downloader import ModelDownloader, WeightsSettings
+from safetensors.torch import load_file  # pyright: ignore[reportUnknownVariableType]
 from tapnet.tapnext.tapnext_torch import TAPNext
 from tapnet.torch.tapir_model import TAPIR
 
@@ -44,8 +45,8 @@ LATE_FRAME: int = 2
 TOLERANCE_PIXELS: float = 1e-2
 
 
-def hub_file(name: str) -> Path:
-    return CheckpointResolver.resolve(WeightsSettings(name=f"google/tapnet/{name}"), ModelDownloader()).path
+def checkpoint_file(name: str) -> Path:
+    return CheckpointResolver.resolve(WeightsSettings(name=name), ModelDownloader()).path
 
 
 def model_frames(video: ImageBatch) -> torch.Tensor:
@@ -71,7 +72,7 @@ def test_tapir_matches_the_authors_model(video_path: Path) -> None:
     from tapnet.graphs.tapir.model_loading import TapirModelLoading
 
     video: ImageBatch = sample_video(video_path, MODEL_SIZE, FRAME_COUNT)
-    checkpoint: Path = hub_file("bootstapir_checkpoint_v2.pt")
+    checkpoint: Path = checkpoint_file("bootstapir-v2")
     frame_indices: list[int] = [0] * len(POINTS) + [LATE_FRAME] * len(LATE_POINTS)
     model: torch.nn.Module = TapirModelLoading.build(TapirModelLoading.read_state_dict(checkpoint), is_causal=False)
     with torch.no_grad():
@@ -100,7 +101,7 @@ def test_causal_tapir_online_matches_the_authors_online_model(video_path: Path) 
     from tapnet.graphs.tapir.model_loading import TapirModelLoading
 
     video: ImageBatch = sample_video(video_path, MODEL_SIZE, FRAME_COUNT)
-    checkpoint: Path = hub_file("causal_bootstapir_checkpoint.pt")
+    checkpoint: Path = checkpoint_file("causal-bootstapir")
     model: TAPIR = cast(
         "tapir_model.TAPIR", TapirModelLoading.build(TapirModelLoading.read_state_dict(checkpoint), is_causal=True)
     )
@@ -163,15 +164,19 @@ def run_causal_upstream(
     return torch.stack(tracks).double().numpy(), torch.stack(scores).double().numpy()
 
 
-def test_tapnext_matches_the_authors_model(video_path: Path) -> None:
+@pytest.mark.parametrize("name", ["bootstapnext", "vimo-fast"])
+def test_tapnext_matches_the_authors_model(name: str, video_path: Path) -> None:
     from tapnet.graphs.tapnext import TapNextNetwork
     from tapnet.tapnext import tapnext_torch
 
     video: ImageBatch = sample_video(video_path, MODEL_SIZE, FRAME_COUNT)
-    checkpoint: Path = hub_file("bootstapnext.pth")
+    checkpoint: Path = checkpoint_file(name)
     frame_indices: list[int] = [0] * len(POINTS) + [LATE_FRAME] * len(LATE_POINTS)
     model: TAPNext = tapnext_torch.TAPNext(image_size=MODEL_SIZE)  # type: ignore[no-untyped-call]
-    model.load_state_dict(TapNextNetwork.from_checkpoint(checkpoint).state_dict())
+    is_safetensors: bool = checkpoint.suffix == ".safetensors"
+    model.load_state_dict(
+        load_file(checkpoint) if is_safetensors else TapNextNetwork.from_checkpoint(checkpoint).state_dict()
+    )
     model.eval()
     frames: torch.Tensor = model_frames(video)
     query_points: torch.Tensor = model_queries(frame_indices, POINTS + LATE_POINTS)

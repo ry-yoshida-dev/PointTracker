@@ -31,7 +31,7 @@ authors' predictors on real checkpoints (marked `slow`, skipped unless `pytest -
 | [test_cotracker3.py](./test_cotracker3.py) | CoTracker3 on stub models: query positions, support grid, frame batching, window settling and carrying, late points and replay. |
 | [test_cotracker3_pretrained.py](./test_cotracker3_pretrained.py) | CoTracker3 offline and online checkpoints matching the authors' predictors on a real video, short videos included (slow). |
 | [test_tapnet.py](./test_tapnet.py) | TAPIR, causal TAPIR and TAPNext on stub models: coordinate mapping, level averaging and point batches, points joining mid-video, backward runs and online tracking. |
-| [test_tapnet_pretrained.py](./test_tapnet_pretrained.py) | BootsTAPIR, causal BootsTAPIR and BootsTAPNext matching the authors' models on a real video (slow). |
+| [test_tapnet_pretrained.py](./test_tapnet_pretrained.py) | BootsTAPIR, causal BootsTAPIR, BootsTAPNext and VimoTracker-Fast matching the authors' models on a real video (slow). |
 | [test_alltracker.py](./test_alltracker.py) | AllTracker on stub models: padding and sizes, window schedule in both directions, online tracking with late runs. |
 | [test_alltracker_pretrained.py](./test_alltracker_pretrained.py) | AllTracker offline and online matching the authors' demo on a real video (slow). |
 | [test_presets.py](./test_presets.py) | Every YAML preset setting every field and every parameter of its backend and building settings, presets for every backend, and a catalog declaring exactly the preset checkpoints. |

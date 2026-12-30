@@ -10,10 +10,10 @@ from model_downloader import (
     ModelDownloader,
     ModelWeights,
     UnsafePickleError,
-    WeightFormat,
     WeightsSettings,
 )
 
+from ..backends.checkpoint_format import CheckpointFormat
 from ..backends.weights import TRACKER_WEIGHTS
 
 
@@ -121,8 +121,7 @@ class CheckpointResolver:
         return ModelWeights(
             name=re.sub(r"[^a-z0-9._-]+", "-", hub_path.lower()).lstrip("._-"),
             file=RemoteFile(filename=Path(source.filename).name, sources=(source,)),
-            # The backends load every checkpoint with torch.load.
-            weight_format=WeightFormat.PICKLE,
+            weight_format=CheckpointFormat.of(source.filename),
             weights_license=TRACKER_WEIGHTS.license_of(settings),
             origin=WorkOrigin(
                 authors=source.repository_id.split("/")[0], project_url=f"{cls.HUB_URL}/{source.repository_id}"

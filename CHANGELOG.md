@@ -7,6 +7,13 @@ the API.
 
 ## [Unreleased]
 
+### Added
+
+- VimoTracker-Fast, `vimo-fast` in the catalog with the preset `tapnext/vimo_fast`: a TAPNext++ network distilled from a
+  video diffusion model, which the `tapnext` backend tracks with offline and online. Its weights are licensed
+  CC BY-NC 4.0.
+- The `tapnext` backend reads `.safetensors` checkpoints.
+
 ## [0.4.1] - 2026-12-29
 
 ### Changed

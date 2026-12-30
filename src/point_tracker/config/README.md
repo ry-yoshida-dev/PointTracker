@@ -29,7 +29,7 @@ AllTracker resizes to the size of the authors' demo, which needs several GB per 
 | [cotracker3/](./cotracker3) | CoTracker3 `offline` (whole video at once) and `online` (sliding windows). |
 | [tapir/](./tapir) | `tapir`, `bootstapir` (256x256) and `bootstapir_512` (two refinement levels). |
 | [causal_tapir/](./causal_tapir) | Causal `bootstapir`. |
-| [tapnext/](./tapnext) | `bootstapnext`, `tapnextpp` (256x256) and `tapnextpp_512` (512x512). |
+| [tapnext/](./tapnext) | `bootstapnext`, `tapnextpp`, `vimo_fast` (256x256) and `tapnextpp_512` (512x512). |
 | [alltracker/](./alltracker) | `alltracker`, `alltracker_kubric`, `tiny`, `tiny_kubric`, at the demo size (longer side 1024). |
 
 ## Examples

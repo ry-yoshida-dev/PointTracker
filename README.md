@@ -15,7 +15,7 @@ Inference Server after an export, with the same code and results.
 | `cotracker3` | CoTracker3 | `offline`, `online` | both | `online` (delay of half a window) |
 | `tapir` | TAPIR, BootsTAPIR | `tapir`, `bootstapir`, `bootstapir_512` | yes | no |
 | `causal_tapir` | Causal BootsTAPIR | `bootstapir` | by replaying the frames | yes |
-| `tapnext` | BootsTAPNext, TAPNext++ | `bootstapnext`, `tapnextpp`, `tapnextpp_512` | yes | yes |
+| `tapnext` | BootsTAPNext, TAPNext++, VimoTracker-Fast | `bootstapnext`, `tapnextpp`, `tapnextpp_512`, `vimo_fast` | yes | yes |
 | `alltracker` | AllTracker | `alltracker`, `alltracker_kubric`, `tiny`, `tiny_kubric` | yes | yes (delay of up to one window) |
 
 Module details are in [src/point_tracker/](src/point_tracker/README.md).
@@ -34,9 +34,9 @@ Releases are published to the [ry-yoshida-dev package index](https://ry-yoshida-
 which also serves the ry-yoshida-dev packages and the backend forks it depends on.
 
 Each backend extra installs a fork of the authors' code that splits the model into exportable modules. The CoTracker3
-weights are licensed CC BY-NC 4.0 by their authors, the TAPIR and TAPNext weights Apache 2.0 and the AllTracker weights
-MIT; most were also trained on data whose terms are not established, as [backends](src/point_tracker/backends/README.md)
-tells.
+and VimoTracker-Fast weights are licensed CC BY-NC 4.0 by their authors, the TAPIR and TAPNext weights Apache 2.0 and
+the AllTracker weights MIT; most were also trained on data whose terms are not established, as
+[backends](src/point_tracker/backends/README.md) tells.
 
 ## Usage
 
@@ -159,8 +159,9 @@ Every preset names a checkpoint of `TRACKER_WEIGHTS`, a
 [ModelDownloader](https://github.com/ry-yoshida-dev/ModelDownloader) catalog pinning each Hub file to a commit and a
 SHA-256 digest, with its licensing and origin. `weights.name` also takes a local file or any other
 `<owner>/<repository>/<file>` of the Hub, taken from `weights.revision` (`main` by default) and not refreshed once
-cached. Every downloaded pickle is scanned before it is loaded. Give `TrackerLoader` a `ModelDownloader` to check an
-intended use before anything is downloaded, and to choose the token source, cache and offline mode:
+cached. Every downloaded pickle is scanned before it is loaded; safetensors files hold no code. Give `TrackerLoader` a
+`ModelDownloader` to check an intended use before anything is downloaded, and to choose the token source, cache and
+offline mode:
 
 ```python
 from license_kit import IntendedUse, License, UseAssessment, UsePolicy

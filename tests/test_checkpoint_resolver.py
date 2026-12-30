@@ -172,7 +172,8 @@ def test_catalog_weights_are_pinned_and_scanned(weights: ModelWeights) -> None:
     (source,) = weights.file.sources
     assert isinstance(source, HuggingFaceSource) and COMMIT_HASH.fullmatch(source.revision)
     assert weights.file.sha256 is not None and weights.file.size_bytes is not None
-    assert weights.weight_format is WeightFormat.PICKLE
+    is_safetensors: bool = source.filename.endswith(".safetensors")
+    assert weights.weight_format is (WeightFormat.SAFETENSORS if is_safetensors else WeightFormat.PICKLE)
     assert UseAssessment.of(weights.license, use(is_commercial=False)).permission is Permission.ALLOWED
 
 
@@ -188,6 +189,7 @@ def test_commercial_use_follows_the_license_and_training_data() -> None:
     assert {name for name, permission in permissions.items() if permission is Permission.PROHIBITED} == {
         "cotracker3-scaled-offline",
         "cotracker3-scaled-online",
+        "vimo-fast",
     }
 
 

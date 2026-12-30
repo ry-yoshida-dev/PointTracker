@@ -8,7 +8,7 @@ version = "0.4.1"
 authors = [
   { name = "Ryuto Yoshida" },
 ]
-description = "Unified interface for pixel-level point tracking with CoTracker3, TAPIR, TAPNext and AllTracker."
+description = "Unified interface for pixel-level point tracking with CoTracker3, TAPIR, TAPNext, VimoTracker-Fast and AllTracker."
 readme = "README.md"
 requires-python = ">=3.12"
 classifiers = [
@@ -39,7 +39,7 @@ Homepage = "https://github.com/ry-yoshida-dev/PointTracker"
 
 [project.optional-dependencies]
 cotracker = ["cotracker>=3.0.0"]
-tapnet = ["tapnet>=0.1.0"]
+tapnet = ["tapnet>=0.1.0", "safetensors>=0.4"]
 alltracker = ["alltracker>=0.1.0"]
 onnx = ["inference-engine[onnx]>=0.8.0"]
 triton = ["inference-engine[triton]>=0.8.0"]
