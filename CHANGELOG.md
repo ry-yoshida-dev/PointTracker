@@ -14,6 +14,11 @@ the API.
   CC BY-NC 4.0.
 - The `tapnext` backend reads `.safetensors` checkpoints.
 
+### Changed
+
+- **Breaking:** `BackendLoader.read_checkpoint` and `BackendLoader.load_checkpoint` take the whole `DownloadedModel` of
+  ModelDownloader in place of the path of its weight file, so that a backend can read companion files too.
+
 ## [0.4.1] - 2026-12-29
 
 ### Changed

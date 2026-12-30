@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, ClassVar
 import torch
 from image_tools import ImageSize
 from inference_engine import ModelRuntime, OnnxModelSource
-from model_downloader import WeightFormat
+from model_downloader import DownloadedModel, WeightFormat
 
 from ..checkpoint_format import CheckpointFormat
 from ..loader import BackendLoader
@@ -33,13 +33,15 @@ class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointCon
     CONFIGURATION: type[TapNextCheckpointConfiguration] = TapNextCheckpointConfiguration
     EXAMPLE_POINT_COUNT: ClassVar[int] = 2
 
-    def read_checkpoint(self, checkpoint: Path) -> tuple[TapNextCheckpointConfiguration, dict[str, OnnxModelSource]]:
+    def read_checkpoint(
+        self, checkpoint: DownloadedModel
+    ) -> tuple[TapNextCheckpointConfiguration, dict[str, OnnxModelSource]]:
         """
         Load a TAPNext checkpoint as its step and certainty models.
 
         Parameters
         ----------
-        checkpoint : Path
+        checkpoint : DownloadedModel
             ``bootstapnext.pth``, ``tapnextpp_ckpt.pt`` or ``tapnextpp_512.ckpt`` of ``google/tapnet``,
             ``student_tapnextpp.safetensors`` of ``CompVis/vimo-tracker``, or a checkpoint like them.
 
@@ -57,7 +59,7 @@ class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointCon
 
         size: ImageSize = self._parameters.model_size.size or TapNextCheckpointConfiguration.DEFAULT_MODEL_SIZE
         graphs: TapNextGraphs = TapNextGraphs(
-            step=TapNextStep(self._network(checkpoint), (size.height, size.width)).eval(),
+            step=TapNextStep(self._network(checkpoint.path), (size.height, size.width)).eval(),
             certainty=TapNextCertainty().eval(),
         )
         convolution_shape: torch.Size = graphs.step.initial_state(1).video_convolution_state.shape

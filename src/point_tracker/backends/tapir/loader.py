@@ -1,10 +1,10 @@
 from collections.abc import Callable, Mapping
-from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 import torch
 from image_tools import ImageSize
 from inference_engine import ModelRuntime, OnnxModelSource
+from model_downloader import DownloadedModel
 
 from ..loader import BackendLoader
 from ..offline_model import OfflineTrackingModel
@@ -29,13 +29,15 @@ class TapirBackendLoader(BackendLoader[TapirParameters, TapirCheckpointConfigura
     IS_ONLINE_SUPPORTED: ClassVar[bool] = False
     EXAMPLE_FRAME_COUNT: ClassVar[int] = 3
 
-    def read_checkpoint(self, checkpoint: Path) -> tuple[TapirCheckpointConfiguration, dict[str, OnnxModelSource]]:
+    def read_checkpoint(
+        self, checkpoint: DownloadedModel
+    ) -> tuple[TapirCheckpointConfiguration, dict[str, OnnxModelSource]]:
         """
         Load a TAPIR checkpoint as its encoder, query sampler, initial estimator and track refiner.
 
         Parameters
         ----------
-        checkpoint : Path
+        checkpoint : DownloadedModel
             ``bootstapir_checkpoint_v2.pt`` or ``tapir_checkpoint_panning.pt`` of ``google/tapnet``, or a checkpoint
             like them.
 
@@ -58,7 +60,7 @@ class TapirBackendLoader(BackendLoader[TapirParameters, TapirCheckpointConfigura
             iteration_count=self._parameters.iteration_count or TapirCheckpointConfiguration.DEFAULT_ITERATION_COUNT,
         )
         graphs: TapirGraphs = TapirGraphs.from_checkpoint(
-            checkpoint,
+            checkpoint.path,
             TapirConfig.for_video_size((size.height, size.width), iteration_count=configuration.iteration_count),
         )
         return configuration, self._sources(graphs, configuration)

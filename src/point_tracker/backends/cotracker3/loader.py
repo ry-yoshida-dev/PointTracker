@@ -1,10 +1,10 @@
 from collections.abc import Callable, Mapping
 from functools import partial
-from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 import torch
 from inference_engine import ModelRuntime, OnnxModelSource
+from model_downloader import DownloadedModel
 
 from ..loader import BackendLoader
 from ..offline_model import OfflineTrackingModel
@@ -36,13 +36,15 @@ class CoTracker3BackendLoader(BackendLoader[CoTracker3Parameters, CoTracker3Chec
     EXAMPLE_FRAME_COUNT: ClassVar[int] = 3
     EXAMPLE_TRACK_COUNT: ClassVar[int] = 2
 
-    def read_checkpoint(self, checkpoint: Path) -> tuple[CoTracker3CheckpointConfiguration, dict[str, OnnxModelSource]]:
+    def read_checkpoint(
+        self, checkpoint: DownloadedModel
+    ) -> tuple[CoTracker3CheckpointConfiguration, dict[str, OnnxModelSource]]:
         """
         Load a CoTracker3 checkpoint as its encoder, track feature sampler and window refiner.
 
         Parameters
         ----------
-        checkpoint : Path
+        checkpoint : DownloadedModel
             ``scaled_offline.pth`` or ``scaled_online.pth`` of ``facebook/cotracker3``, or a checkpoint like them.
 
         Returns
@@ -58,7 +60,9 @@ class CoTracker3BackendLoader(BackendLoader[CoTracker3Parameters, CoTracker3Chec
         from cotracker.graphs import CoTrackerThreeGraphs
 
         iteration_count: int = self._parameters.iteration_count or self.DEFAULT_ITERATION_COUNT
-        graphs: CoTrackerThreeGraphs = CoTrackerThreeGraphs.from_checkpoint(checkpoint, iteration_count=iteration_count)
+        graphs: CoTrackerThreeGraphs = CoTrackerThreeGraphs.from_checkpoint(
+            checkpoint.path, iteration_count=iteration_count
+        )
         model_height, model_width = graphs.model_resolution
         configuration: CoTracker3CheckpointConfiguration = CoTracker3CheckpointConfiguration(
             window_frame_count=graphs.window_len,

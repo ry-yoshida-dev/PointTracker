@@ -13,6 +13,7 @@ from inference_engine import (
     TorchDevicePlacement,
     TorchModelRuntime,
 )
+from model_downloader import DownloadedModel
 
 from .offline_model import OfflineTrackingModel
 from .online_model import OnlineTrackingModel
@@ -64,15 +65,15 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
         self._execution: RuntimeSettings = execution
 
     def load_checkpoint(
-        self, checkpoint: Path
+        self, checkpoint: DownloadedModel
     ) -> tuple[OfflineTrackingModel, Callable[[], OnlineTrackingModel] | None]:
         """
         Load the tracking models of a checkpoint, run by PyTorch.
 
         Parameters
         ----------
-        checkpoint : Path
-            Local checkpoint file.
+        checkpoint : DownloadedModel
+            Local checkpoint file, with the companion files its catalog entry declares.
 
         Returns
         -------
@@ -120,7 +121,7 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
         )
 
     @abstractmethod
-    def read_checkpoint(self, checkpoint: Path) -> tuple[ConfigurationT, dict[str, OnnxModelSource]]:
+    def read_checkpoint(self, checkpoint: DownloadedModel) -> tuple[ConfigurationT, dict[str, OnnxModelSource]]:
         """
         Load a checkpoint as PyTorch modules, in float32 on the CPU.
 
@@ -128,8 +129,8 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
 
         Parameters
         ----------
-        checkpoint : Path
-            Local checkpoint file.
+        checkpoint : DownloadedModel
+            Local checkpoint file, with the companion files its catalog entry declares.
 
         Returns
         -------

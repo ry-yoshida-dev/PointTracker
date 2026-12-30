@@ -1,8 +1,8 @@
 from collections.abc import Callable, Mapping
-from pathlib import Path
 
 import torch
 from inference_engine import ModelRuntime, OnnxModelSource
+from model_downloader import DownloadedModel
 
 from point_tracker import OfflineTrackingModel, OnlineTrackingModel
 from point_tracker.backends.cotracker3.parameters import CoTracker3Parameters
@@ -19,7 +19,7 @@ class DriftLoader(BackendLoader[CoTracker3Parameters, DriftConfiguration]):
     PARAMETERS: type[CoTracker3Parameters] = CoTracker3Parameters
     CONFIGURATION: type[DriftConfiguration] = DriftConfiguration
 
-    def read_checkpoint(self, checkpoint: Path) -> tuple[DriftConfiguration, dict[str, OnnxModelSource]]:
+    def read_checkpoint(self, checkpoint: DownloadedModel) -> tuple[DriftConfiguration, dict[str, OnnxModelSource]]:
         model: OnnxModelSource = OnnxModelSource(
             module=DriftModule().eval(),
             example_inputs={"steps": torch.arange(4, dtype=torch.float32)},

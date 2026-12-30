@@ -1,11 +1,11 @@
 from collections.abc import Callable, Mapping
 from functools import partial
-from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 import torch
 from image_tools import ImageSize
 from inference_engine import ModelRuntime, OnnxModelSource
+from model_downloader import DownloadedModel
 
 from ..loader import BackendLoader
 from ..offline_model import OfflineTrackingModel
@@ -34,13 +34,15 @@ class AllTrackerBackendLoader(BackendLoader[AllTrackerParameters, AllTrackerChec
     EXAMPLE_PADDED_HEIGHT: ClassVar[int] = 128
     EXAMPLE_PADDED_WIDTH: ClassVar[int] = 192
 
-    def read_checkpoint(self, checkpoint: Path) -> tuple[AllTrackerCheckpointConfiguration, dict[str, OnnxModelSource]]:
+    def read_checkpoint(
+        self, checkpoint: DownloadedModel
+    ) -> tuple[AllTrackerCheckpointConfiguration, dict[str, OnnxModelSource]]:
         """
         Load an AllTracker checkpoint as its frame encoder and window refiner.
 
         Parameters
         ----------
-        checkpoint : Path
+        checkpoint : DownloadedModel
             ``alltracker.pth``, ``alltracker_kub.pth``, ``alltracker_tiny.pth`` or ``alltracker_tiny_kub.pth`` of
             ``aharley/alltracker``, or a checkpoint like them.
 
@@ -57,7 +59,7 @@ class AllTrackerBackendLoader(BackendLoader[AllTrackerParameters, AllTrackerChec
         from alltracker.graphs import AllTrackerGraphs
 
         graphs: AllTrackerGraphs = AllTrackerGraphs.from_checkpoint(
-            checkpoint,
+            checkpoint.path,
             iteration_count=self._parameters.iteration_count
             or AllTrackerCheckpointConfiguration.DEFAULT_ITERATION_COUNT,
         )

@@ -123,7 +123,7 @@ class TrackerLoader:
         match settings.execution.runtime:
             case RuntimeKind.PYTORCH:
                 checkpoint: DownloadedModel = CheckpointResolver.resolve(settings.weights, downloader)
-                offline_model, open_online_model = backend_loader.load_checkpoint(checkpoint.path)
+                offline_model, open_online_model = backend_loader.load_checkpoint(checkpoint)
                 return offline_model, open_online_model, checkpoint.license
             case RuntimeKind.ONNX | RuntimeKind.TRITON:
                 directory: Path = Path(settings.weights.name)

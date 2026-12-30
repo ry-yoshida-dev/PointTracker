@@ -68,7 +68,7 @@ class TrackerExporter:
         checkpoint: DownloadedModel = CheckpointResolver.resolve(
             settings.weights, ModelDownloader() if model_downloader is None else model_downloader
         )
-        configuration, models = backend_loader.read_checkpoint(checkpoint.path)
+        configuration, models = backend_loader.read_checkpoint(checkpoint)
         source: TrackerOnnxSource = TrackerOnnxSource(
             backend=settings.backend,
             source_weights=checkpoint.path.name if checkpoint.weights is None else checkpoint.weights.name,

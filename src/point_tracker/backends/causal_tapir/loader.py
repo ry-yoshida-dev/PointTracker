@@ -1,11 +1,11 @@
 from collections.abc import Callable, Mapping
 from functools import partial
-from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 import torch
 from image_tools import ImageSize
 from inference_engine import ModelRuntime, OnnxModelSource
+from model_downloader import DownloadedModel
 
 from ..loader import BackendLoader
 from ..offline_model import OfflineTrackingModel
@@ -33,14 +33,14 @@ class CausalTapirBackendLoader(BackendLoader[TapirParameters, CausalTapirCheckpo
     EXAMPLE_POINT_COUNT: ClassVar[int] = 2
 
     def read_checkpoint(
-        self, checkpoint: Path
+        self, checkpoint: DownloadedModel
     ) -> tuple[CausalTapirCheckpointConfiguration, dict[str, OnnxModelSource]]:
         """
         Load the causal checkpoint as its query encoder and step.
 
         Parameters
         ----------
-        checkpoint : Path
+        checkpoint : DownloadedModel
             ``causal_bootstapir_checkpoint.pt`` of ``google/tapnet``, or a checkpoint like it.
 
         Returns
@@ -60,7 +60,7 @@ class CausalTapirBackendLoader(BackendLoader[TapirParameters, CausalTapirCheckpo
             self._parameters.iteration_count or CausalTapirCheckpointConfiguration.DEFAULT_ITERATION_COUNT
         )
         graphs: CausalTapirGraphs = CausalTapirGraphs.from_checkpoint(
-            checkpoint, TapirConfig.for_video_size((size.height, size.width), iteration_count=iteration_count)
+            checkpoint.path, TapirConfig.for_video_size((size.height, size.width), iteration_count=iteration_count)
         )
         history_shape: torch.Size = graphs.initial_state(1).input_history.shape
         configuration: CausalTapirCheckpointConfiguration = CausalTapirCheckpointConfiguration(
