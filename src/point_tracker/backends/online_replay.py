@@ -26,10 +26,14 @@ class OnlineReplayTrackingModel(OfflineTrackingModel):
         Opens the online model for a new video, without frames and points.
     default_visibility_threshold : float
         Visibility score from which a point counts as visible, as the model's authors use it.
+    is_replayed_from_first_frame : bool
+        Whether a run starts on the first frame of the video, for models that track more than the queried points from
+        there on, such as a support grid; otherwise it starts on the first query frame.
     """
 
     open_online_model: Callable[[], OnlineTrackingModel]
     default_visibility_threshold: float
+    is_replayed_from_first_frame: bool = False
 
     def track(self, frames: ImageBatch, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:
         """
@@ -63,7 +67,7 @@ class OnlineReplayTrackingModel(OfflineTrackingModel):
         order: Int64Array = np.argsort(queries.frame_indices, kind="stable").astype(np.int64)
         ordered: QueryPoints = queries.take(order)
         bounds: Int64Array = np.searchsorted(ordered.frame_indices, np.arange(frame_count + 1)).astype(np.int64)
-        start: int = int(ordered.frame_indices[0])
+        start: int = 0 if self.is_replayed_from_first_frame else int(ordered.frame_indices[0])
         tracker: OnlineTrackingModel = self.open_online_model()
         settled: list[TrackEstimate] = [
             tracker.track(frames[index], ordered.coordinates[bounds[index] : bounds[index + 1]])
