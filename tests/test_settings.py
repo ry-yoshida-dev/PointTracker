@@ -29,6 +29,10 @@ def test_every_backend_has_a_loader_taking_its_default_parameters(backend: Track
         (TrackerBackend.TAPIR, {"model_size": {"width": 512, "height": 0}}),
         (TrackerBackend.TAPIR, {"point_batch_size": 0}),
         (TrackerBackend.COTRACKER3, {"support_grid_size": -1}),
+        (TrackerBackend.TRACK_ON, {"model_size": {"width": 512, "height": 512}}),
+        (TrackerBackend.TRACK_ON, {"support_grid_size": -1}),
+        (TrackerBackend.TRACK_ON, {"memory_size": 0}),
+        (TrackerBackend.TRACK_ON, {"backbone_file": " "}),
     ],
 )
 def test_parameters_the_backend_cannot_apply_are_rejected(
@@ -67,7 +71,7 @@ from point_tracker import TrackerBackend
 TrackerBackend.TAPNEXT.loader
 loaded = {backend for backend in TrackerBackend if f"point_tracker.backends.{backend.value}.loader" in sys.modules}
 assert loaded == {TrackerBackend.TAPNEXT}, loaded
-assert not {"cotracker", "tapnet", "alltracker"} & set(sys.modules)
+assert not {"cotracker", "tapnet", "alltracker", "track_on"} & set(sys.modules)
 """
     subprocess.run([sys.executable, "-c", script], check=True)
 

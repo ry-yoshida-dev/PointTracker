@@ -31,6 +31,7 @@ AllTracker resizes to the size of the authors' demo, which needs several GB per 
 | [causal_tapir/](./causal_tapir) | Causal `bootstapir`. |
 | [tapnext/](./tapnext) | `bootstapnext`, `tapnextpp`, `vimo_fast` (256x256) and `tapnextpp_512` (512x512). |
 | [alltracker/](./alltracker) | `alltracker`, `alltracker_kubric`, `tiny`, `tiny_kubric`, at the demo size (longer side 1024). |
+| [track_on/](./track_on) | `track_on_r` (512x384), with a support grid of 20x20 points. |
 
 ## Examples
 

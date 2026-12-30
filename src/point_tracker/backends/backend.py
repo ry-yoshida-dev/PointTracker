@@ -7,6 +7,7 @@ if TYPE_CHECKING:
     from .cotracker3.loader import CoTracker3BackendLoader
     from .tapir.loader import TapirBackendLoader
     from .tapnext.loader import TapNextBackendLoader
+    from .track_on.loader import TrackOnBackendLoader
 
     type AnyBackendLoader = (
         CoTracker3BackendLoader
@@ -14,6 +15,7 @@ if TYPE_CHECKING:
         | CausalTapirBackendLoader
         | TapNextBackendLoader
         | AllTrackerBackendLoader
+        | TrackOnBackendLoader
     )
 
 
@@ -40,6 +42,9 @@ class TrackerBackend(StrEnum):
     ALLTRACKER : str
         AllTracker (``alltracker`` extra): estimates dense long-range flow from a query frame to every frame over
         sliding windows, read at the queried points; also online, with a delay of up to one window.
+    TRACK_ON : str
+        Track-On-R (``track_on`` extra): tracks points jointly with a transformer that remembers past frames, on
+        DINOv3 features, online, settling every frame as it arrives.
     """
 
     COTRACKER3 = "cotracker3"
@@ -47,6 +52,7 @@ class TrackerBackend(StrEnum):
     CAUSAL_TAPIR = "causal_tapir"
     TAPNEXT = "tapnext"
     ALLTRACKER = "alltracker"
+    TRACK_ON = "track_on"
 
     @property
     def loader(self) -> "type[AnyBackendLoader]":
@@ -79,3 +85,7 @@ class TrackerBackend(StrEnum):
                 from .alltracker.loader import AllTrackerBackendLoader
 
                 return AllTrackerBackendLoader
+            case TrackerBackend.TRACK_ON:
+                from .track_on.loader import TrackOnBackendLoader
+
+                return TrackOnBackendLoader

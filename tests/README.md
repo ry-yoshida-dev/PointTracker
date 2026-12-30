@@ -14,7 +14,7 @@ authors' predictors on real checkpoints (marked `slow`, skipped unless `pytest -
 | [sample_video.py](./sample_video.py) | Frames of a real video for the tests on released checkpoints. |
 | [drifting/](./drifting/README.md) | Offline and online fake models whose points drift one pixel right per frame after their query frame. |
 | [drift_backend/](./drift_backend/README.md) | Toy backend with an exportable model, for loading and exporting. |
-| [stub_backends/](./stub_backends/README.md) | Stub models of TAPIR, causal TAPIR and TAPNext. |
+| [stub_backends/](./stub_backends/README.md) | Stub models of TAPIR, causal TAPIR, TAPNext and Track-On. |
 | [stub_hub.py](./stub_hub.py) | `StubHub`: stands in for the Hugging Face Hub. |
 | [code_on_load.py](./code_on_load.py) | `CodeOnLoad`: an object that runs code when unpickled. |
 | [test_point_selectors.py](./test_point_selectors.py) | Grid layouts, the coordinates, grid, mask and dense selectors, and reversed query points. |
@@ -24,7 +24,7 @@ authors' predictors on real checkpoints (marked `slow`, skipped unless `pytest -
 | [test_track_renderer.py](./test_track_renderer.py) | `TrackRenderer` markers, trails, occluded and untracked points, stable colors, frame inputs and rejected arguments. |
 | [test_offline_tracker.py](./test_offline_tracker.py) | Numbering of points, both tracking directions, no points, the visibility threshold, and gathering and checks of frames. |
 | [test_online_tracker.py](./test_online_tracker.py) | Settling after the model's delay, gathering into tracks, finishing, frame size checks and trackers for new videos. |
-| [test_online_replay.py](./test_online_replay.py) | Offline tracking with an online model, forward and in both directions. |
+| [test_online_replay.py](./test_online_replay.py) | Offline tracking with an online model, forward and in both directions, from the first query frame or the first frame. |
 | [test_settings.py](./test_settings.py) | The loader of each backend, whether it tracks online and the parameters it rejects, settings out of range, imports of the chosen backend only, and the TAPNext state of new queries. |
 | [test_backend_loader.py](./test_backend_loader.py) | ONNX export of a toy backend tracking like PyTorch, model names of its Triton export, reading of the record of an earlier export, rejection of an export made for another runtime or backend, of exporting an export and of unknown parameters, use checks of checkpoints and exports, and rejection of what cannot track online. |
 | [test_checkpoint_resolver.py](./test_checkpoint_resolver.py) | Catalog, other Hub and local checkpoints on a stub Hub: pinning, digests, licensing, revisions, the pickle scan, and the declarations of the catalog. |
@@ -34,4 +34,7 @@ authors' predictors on real checkpoints (marked `slow`, skipped unless `pytest -
 | [test_tapnet_pretrained.py](./test_tapnet_pretrained.py) | BootsTAPIR, causal BootsTAPIR, BootsTAPNext and VimoTracker-Fast matching the authors' models on a real video (slow). |
 | [test_alltracker.py](./test_alltracker.py) | AllTracker on stub models: padding and sizes, window schedule in both directions, online tracking with late runs. |
 | [test_alltracker_pretrained.py](./test_alltracker_pretrained.py) | AllTracker offline and online matching the authors' demo on a real video (slow). |
+| [test_track_on.py](./test_track_on.py) | Track-On on stub models: resizing, support grid, memory of joining points, replay, and which backbone file is read. |
+| [test_track_on_pretrained.py](./test_track_on_pretrained.py) | Track-On-R offline, online and exported to ONNX matching the authors' predictor on a real video (slow). |
+| [track_on_r_reference.json](./track_on_r_reference.json) | What the authors' Track-On-R predictor, which cannot be installed, gave for that video. |
 | [test_presets.py](./test_presets.py) | Every YAML preset setting every field and every parameter of its backend and building settings, presets for every backend, and a catalog declaring exactly the preset checkpoints. |

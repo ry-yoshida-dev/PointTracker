@@ -1,0 +1,40 @@
+point_tracker:
+  backend: track_on
+  parameters:
+    backbone_file: null
+    support_grid_size: 20
+    memory_size: null
+  weights:
+    name: track-on-r
+    license: null
+    revision: null
+    is_pickle_allowed: false
+  visibility_threshold: null
+  execution:
+    device: auto
+    precision: float32
+    batch_size: 16
+    runtime: pytorch
+    onnx_runtime:
+      accelerator: auto
+      tensorrt:
+        is_fp16_enabled: false
+        is_bf16_enabled: false
+        engine_cache_directory: null
+        timing_cache_directory: null
+        max_workspace_bytes: null
+        builder_optimization_level: 3
+      cuda:
+        memory_limit_bytes: null
+        arena_extend_strategy: next_power_of_two
+        convolution_algorithm_search: exhaustive
+        is_tf32_enabled: true
+      coreml:
+        compute_units: all
+        model_format: ml_program
+        specialization_strategy: default
+        is_low_precision_gpu_accumulation_allowed: false
+        model_cache_directory: null
+        fixed_batch_size: null
+    triton_url: localhost:8000
+    triton_protocol: http

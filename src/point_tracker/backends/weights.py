@@ -6,9 +6,10 @@ from .alltracker.weights import ALLTRACKER_WEIGHTS
 from .cotracker3.weights import COTRACKER3_WEIGHTS
 from .tapnet_weights import TAPNET_WEIGHTS
 from .tapnext.weights import VIMO_WEIGHTS
+from .track_on.weights import TRACK_ON_WEIGHTS
 
 TRACKER_WEIGHTS: ModelCatalog = ModelCatalog(
-    weights=(*COTRACKER3_WEIGHTS, *TAPNET_WEIGHTS, *VIMO_WEIGHTS, *ALLTRACKER_WEIGHTS)
+    weights=(*COTRACKER3_WEIGHTS, *TAPNET_WEIGHTS, *VIMO_WEIGHTS, *ALLTRACKER_WEIGHTS, *TRACK_ON_WEIGHTS)
 )
 """
 Every checkpoint the presets of this package name, with its pinned file, digest, licensing and origin.

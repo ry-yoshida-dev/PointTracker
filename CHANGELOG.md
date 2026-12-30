@@ -13,6 +13,10 @@ the API.
   video diffusion model, which the `tapnext` backend tracks with offline and online. Its weights are licensed
   CC BY-NC 4.0.
 - The `tapnext` backend reads `.safetensors` checkpoints.
+- The `track_on` backend (`track_on` extra) with Track-On-R, `track-on-r` in the catalog with the preset
+  `track_on/track_on_r`: tracks online and whole videos, as the authors' predictor does with its support grid. The
+  weights are MIT; the DINOv3 backbone they run on is downloaded from Meta's gated repository, under the DINOv3 License,
+  or read from `parameters.backbone_file`.
 
 ### Changed
 

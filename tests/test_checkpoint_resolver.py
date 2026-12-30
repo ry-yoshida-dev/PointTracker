@@ -25,6 +25,7 @@ from model_downloader import (
 )
 
 from point_tracker import TRACKER_WEIGHTS
+from point_tracker.backends.dinov3_license import DINOV3_LICENSE
 from point_tracker.loading import CheckpointResolver
 
 from .code_on_load import CodeOnLoad
@@ -169,10 +170,11 @@ def test_missing_file_is_rejected(name: str) -> None:
 
 @pytest.mark.parametrize("weights", TRACKER_WEIGHTS, ids=lambda weights: weights.name)
 def test_catalog_weights_are_pinned_and_scanned(weights: ModelWeights) -> None:
-    (source,) = weights.file.sources
-    assert isinstance(source, HuggingFaceSource) and COMMIT_HASH.fullmatch(source.revision)
-    assert weights.file.sha256 is not None and weights.file.size_bytes is not None
-    is_safetensors: bool = source.filename.endswith(".safetensors")
+    for file in weights.files:
+        (source,) = file.sources
+        assert isinstance(source, HuggingFaceSource) and COMMIT_HASH.fullmatch(source.revision)
+        assert file.sha256 is not None and file.size_bytes is not None
+    is_safetensors: bool = weights.file.filename.endswith(".safetensors")
     assert weights.weight_format is (WeightFormat.SAFETENSORS if is_safetensors else WeightFormat.PICKLE)
     assert UseAssessment.of(weights.license, use(is_commercial=False)).permission is Permission.ALLOWED
 
@@ -191,6 +193,12 @@ def test_commercial_use_follows_the_license_and_training_data() -> None:
         "cotracker3-scaled-online",
         "vimo-fast",
     }
+
+
+def test_use_of_track_on_is_assessed_with_the_license_of_its_backbone() -> None:
+    assessment: UseAssessment = UseAssessment.of(TRACKER_WEIGHTS.get("track-on-r").license, use(is_commercial=True))
+
+    assert DINOV3_LICENSE in assessment.licenses and License.MIT.definition in assessment.licenses
 
 
 def test_importing_the_package_opens_no_connection() -> None:

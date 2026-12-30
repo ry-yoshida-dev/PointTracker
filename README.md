@@ -17,12 +17,13 @@ Inference Server after an export, with the same code and results.
 | `causal_tapir` | Causal BootsTAPIR | `bootstapir` | by replaying the frames | yes |
 | `tapnext` | BootsTAPNext, TAPNext++, VimoTracker-Fast | `bootstapnext`, `tapnextpp`, `tapnextpp_512`, `vimo_fast` | yes | yes |
 | `alltracker` | AllTracker | `alltracker`, `alltracker_kubric`, `tiny`, `tiny_kubric` | yes | yes (delay of up to one window) |
+| `track_on` | Track-On-R | `track_on_r` | by replaying the frames | yes |
 
 Module details are in [src/point_tracker/](src/point_tracker/README.md).
 
 ## Installation
 
-Add the package with the extra of each backend you use (`cotracker`, `tapnet`, `alltracker`), plus `onnx` or
+Add the package with the extra of each backend you use (`cotracker`, `tapnet`, `alltracker`, `track_on`), plus `onnx` or
 `triton` for those runtimes:
 
 ```bash
@@ -35,7 +36,9 @@ which also serves the ry-yoshida-dev packages and the backend forks it depends o
 
 Each backend extra installs a fork of the authors' code that splits the model into exportable modules. The CoTracker3
 and VimoTracker-Fast weights are licensed CC BY-NC 4.0 by their authors, the TAPIR and TAPNext weights Apache 2.0 and
-the AllTracker weights MIT; most were also trained on data whose terms are not established, as
+the AllTracker weights MIT. The Track-On-R weights are MIT too, but run on a DINOv3 backbone under Meta's DINOv3 License,
+which the catalog downloads from a gated Hub repository: accept its license there and log in first. Most were also
+trained on data whose terms are not established, as
 [backends](src/point_tracker/backends/README.md) tells.
 
 ## Usage

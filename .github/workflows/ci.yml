@@ -33,5 +33,5 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv build --wheel
       - run: uv venv --python 3.12
-      - run: uv pip install "$(ls dist/*.whl)[cotracker,tapnet,alltracker,onnx]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/
+      - run: uv pip install "$(ls dist/*.whl)[cotracker,tapnet,alltracker,track_on,onnx]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/
       - run: .venv/bin/python -c "import point_tracker"
