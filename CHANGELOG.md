@@ -7,6 +7,8 @@ the API.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
 ### Added
 
 - VimoTracker-Fast, `vimo-fast` in the catalog with the preset `tapnext/vimo_fast`: a TAPNext++ network distilled from a
