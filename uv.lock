@@ -11,7 +11,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-23T12:35:52.913065Z"
+exclude-newer = "2026-12-23T13:31:31.963688Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
@@ -26,11 +26,12 @@ geometry = false
 parameter-validator = false
 hugging-face-account = false
 alltracker = false
-image-tools = false
 dataclass-initializer = false
-handedness-rotation = false
 array-type = false
+handedness-rotation = false
+image-tools = false
 rotation = false
+cowtracker2 = false
 inference-engine = false
 model-downloader = false
 units = false
@@ -505,6 +506,22 @@ dependencies = [
 sdist = { url = "https://github.com/ry-yoshida-dev/co-tracker/releases/download/v3.0.0/cotracker-3.0.0.tar.gz", hash = "sha256:e29ca789017475a31cfe4b090f1d8f25627e312d402af8f827173fdb12f15335" }
 wheels = [
     { url = "https://github.com/ry-yoshida-dev/co-tracker/releases/download/v3.0.0/cotracker-3.0.0-py3-none-any.whl", hash = "sha256:345158f4bc9b48f7e48d64d0d9afdbd4b12b7a57d1ce863e7ec9e2184939bf20" },
+]
+
+[[package]]
+name = "cowtracker2"
+version = "0.1.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "numpy" },
+    { name = "opencv-contrib-python" },
+    { name = "safetensors" },
+    { name = "timm" },
+    { name = "torch" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/cowtracker2/releases/download/v0.1.0/cowtracker2-0.1.0.tar.gz", hash = "sha256:06e9769172374a48c58af46b5751f0dd2ca03733c0f7c29d4d5de920eb59bb6b" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/cowtracker2/releases/download/v0.1.0/cowtracker2-0.1.0-py3-none-any.whl", hash = "sha256:ab80592bd1aae632d4a22803b39216747faf8e56436491fab66f089200b0c298" },
 ]
 
 [[package]]
@@ -2252,6 +2269,9 @@ alltracker = [
 cotracker = [
     { name = "cotracker" },
 ]
+cowtracker2 = [
+    { name = "cowtracker2" },
+]
 dev = [
     { name = "basedpyright" },
     { name = "inference-engine", extra = ["onnx", "triton"] },
@@ -2284,6 +2304,7 @@ requires-dist = [
     { name = "basedpyright", marker = "extra == 'dev'", specifier = ">=1.20" },
     { name = "color", specifier = ">=0.4.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "cotracker", marker = "extra == 'cotracker'", specifier = ">=3.0.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "cowtracker2", marker = "extra == 'cowtracker2'", specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "dataclass-initializer", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "file-downloader", specifier = ">=0.3.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "geometry", specifier = ">=0.2.2", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
@@ -2310,7 +2331,7 @@ requires-dist = [
     { name = "types-pyyaml", marker = "extra == 'dev'", specifier = ">=6.0" },
     { name = "video-handler", marker = "extra == 'dev'", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
 ]
-provides-extras = ["cotracker", "tapnet", "alltracker", "track-on", "onnx", "triton", "dev"]
+provides-extras = ["cotracker", "tapnet", "alltracker", "track-on", "cowtracker2", "onnx", "triton", "dev"]
 
 [[package]]
 name = "propcache"
@@ -2854,6 +2875,22 @@ dependencies = [
 sdist = { url = "https://github.com/ry-yoshida-dev/tapnet/releases/download/v0.1.0/tapnet-0.1.0.tar.gz", hash = "sha256:8c5e37b9eb8d8b24f9d6dbd506f9020bb9fd86a1cac986e139d6d02b77999669" }
 wheels = [
     { url = "https://github.com/ry-yoshida-dev/tapnet/releases/download/v0.1.0/tapnet-0.1.0-py3-none-any.whl", hash = "sha256:935b0396b30625592cfc063bef5206c00d5790067df29079f15864854fcbaeed" },
+]
+
+[[package]]
+name = "timm"
+version = "1.0.32"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "huggingface-hub" },
+    { name = "pyyaml" },
+    { name = "safetensors" },
+    { name = "torch" },
+    { name = "torchvision" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/18/e7/e69a5f5baa5d01d75ae060c96a3ec331b9b18fc6c60fa1e4da50ed9701ee/timm-1.0.32.tar.gz", hash = "sha256:f9d2e6f7132250779967ffbe79bfd9502aa45f10ea69eb1b4c73e9840cfd2041", size = 2755756, upload-time = "2026-12-08T19:31:24.22Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d2/f7/de5b8fb7ec8c0594dc1424e81941e597d511473edcd68417fd5ba406a9db/timm-1.0.32-py3-none-any.whl", hash = "sha256:62ed7f30d6826e4eef86d47e9d3f922282547343924dfd0e3d39467572a6d123", size = 2814562, upload-time = "2026-12-08T19:31:22.164Z" },
 ]
 
 [[package]]
