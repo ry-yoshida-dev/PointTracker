@@ -87,16 +87,21 @@ class OfflinePointTracker:
         estimate: TrackEstimate = (
             self.model.track(video, queries, is_bidirectional)
             if len(queries)
-            else TrackEstimate.untracked(0, frame_count, 0)
+            else TrackEstimate.untracked(0, frame_count, 0, is_motion_estimated=self.model.is_motion_estimated)
         )
         coordinates: Float64Array = estimate.coordinates.astype(np.float64, copy=True)
         scores: Float64Array = estimate.visibility_scores.astype(np.float64, copy=True)
+        motion_scores: Float64Array | None = (
+            None if estimate.motion_scores is None else estimate.motion_scores.astype(np.float64, copy=True)
+        )
         is_visible: BoolArray = estimate.is_visible(self.visibility_threshold)
         if not is_bidirectional:
             is_before: BoolArray = np.arange(frame_count, dtype=np.int64)[:, None] < queries.frame_indices[None, :]
             coordinates[is_before] = np.nan
             scores[is_before] = 0.0
             is_visible[is_before] = False
+            if motion_scores is not None:
+                motion_scores[is_before] = 0.0
         return PointTracks(
             point_ids=np.arange(len(queries), dtype=np.int64),
             query_frame_indices=queries.frame_indices,
@@ -104,6 +109,7 @@ class OfflinePointTracker:
             visibility_scores=scores,
             is_visible=is_visible,
             image_size=image_size,
+            motion_scores=motion_scores,
         )
 
     @staticmethod

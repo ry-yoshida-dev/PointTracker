@@ -222,6 +222,11 @@ class OnlinePointTracker:
                 visibility_scores=estimate.visibility_scores[offset].astype(np.float64, copy=False),
                 is_visible=is_visible[offset],
                 image_size=image_size,
+                motion_scores=(
+                    None
+                    if estimate.motion_scores is None
+                    else estimate.motion_scores[offset].astype(np.float64, copy=False)
+                ),
             )
             for offset in range(estimate.frame_count)
         )

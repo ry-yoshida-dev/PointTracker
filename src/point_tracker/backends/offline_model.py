@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from typing import ClassVar
 
 from image_container import ImageBatch
 
@@ -14,9 +15,13 @@ class OfflineTrackingModel(ABC):
     ----------
     default_visibility_threshold : float
         Visibility score in ``[0, 1]`` from which a point counts as visible, as the model's authors use it.
+    is_motion_estimated : bool
+        Whether the estimates have motion scores, telling points that move in the world from those that
+        only the camera moves.
     """
 
     default_visibility_threshold: float
+    is_motion_estimated: ClassVar[bool] = False
 
     @abstractmethod
     def track(self, frames: ImageBatch, queries: QueryPoints, is_bidirectional: bool) -> TrackEstimate:

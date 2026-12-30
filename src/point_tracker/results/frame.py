@@ -27,11 +27,14 @@ class PointFrame(PointPositions):
         Whether each point is visible: its score reaches the visibility threshold of the tracker, shape (N,).
     image_size : ImageSize
         Size of the frame.
+    motion_scores : Float64Array | None, optional
+        Probability that each point has moved in the world since its query frame, in ``[0, 1]``, shape (N,); 0 where it
+        is not tracked, None when the model does not estimate it.
 
     Raises
     ------
     ValueError
-        If the frame index is negative or the array shapes disagree.
+        If the frame index is negative, the array shapes disagree or a motion score lies outside ``[0, 1]``.
     """
 
     frame_index: int
@@ -40,6 +43,7 @@ class PointFrame(PointPositions):
     visibility_scores: Float64Array
     is_visible: BoolArray
     image_size: ImageSize
+    motion_scores: Float64Array | None = None
 
     def __post_init__(self) -> None:
         if self.frame_index < 0:
@@ -51,6 +55,7 @@ class PointFrame(PointPositions):
                 + f"{self.coordinates.shape}"
             )
         self._require_one_visibility_per_position(point_count)
+        self._require_valid_motion_scores()
 
     def __len__(self) -> int:
         """
@@ -102,6 +107,7 @@ class PointFrame(PointPositions):
             visibility_scores=self.visibility_scores[is_kept],
             is_visible=self.is_visible[is_kept],
             image_size=self.image_size,
+            motion_scores=None if self.motion_scores is None else self.motion_scores[is_kept],
         )
 
     def __repr__(self) -> str:

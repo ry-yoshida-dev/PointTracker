@@ -6,11 +6,12 @@ from array_type import BoolArray, Float64Array, Int64Array
 from image_tools import ImageSize
 
 from .frame import PointFrame
+from .motion_scored import MotionScored
 from .trajectory import PointTrajectory
 
 
 @dataclass(frozen=True, eq=False)
-class PointTracks:
+class PointTracks(MotionScored):
     """
     Tracks of points through every frame of a video.
 
@@ -29,6 +30,9 @@ class PointTracks:
         Whether each point is visible on each frame, shape (T, N); false where it is not tracked.
     image_size : ImageSize
         Size of the frames.
+    motion_scores : Float64Array | None, optional
+        Probability that each point has moved in the world since its query frame, in ``[0, 1]``, shape (T, N); 0 where
+        it is not tracked, None when the model does not estimate it.
 
     Raises
     ------
@@ -43,6 +47,7 @@ class PointTracks:
     visibility_scores: Float64Array
     is_visible: BoolArray
     image_size: ImageSize
+    motion_scores: Float64Array | None = None
 
     def __post_init__(self) -> None:
         if self.coordinates.ndim != 3 or self.coordinates.shape[2] != 2:
@@ -69,6 +74,7 @@ class PointTracks:
             raise ValueError("visibility_scores must be in [0, 1].")
         if bool((self.is_visible & np.isnan(self.coordinates).any(axis=2)).any()):
             raise ValueError("a visible point must have coordinates.")
+        self._require_valid_motion_scores()
 
     @property
     def frame_count(self) -> int:
@@ -133,6 +139,7 @@ class PointTracks:
             visibility_scores=self.visibility_scores[frame_index],
             is_visible=self.is_visible[frame_index],
             image_size=self.image_size,
+            motion_scores=None if self.motion_scores is None else self.motion_scores[frame_index],
         )
 
     def trajectory(self, point_id: int) -> PointTrajectory:
@@ -164,6 +171,7 @@ class PointTracks:
             coordinates=self.coordinates[:, index],
             visibility_scores=self.visibility_scores[:, index],
             is_visible=self.is_visible[:, index],
+            motion_scores=None if self.motion_scores is None else self.motion_scores[:, index],
         )
 
     def select(self, point_ids: Int64Array) -> "PointTracks":
@@ -201,6 +209,7 @@ class PointTracks:
             visibility_scores=self.visibility_scores[:, indices],
             is_visible=self.is_visible[:, indices],
             image_size=self.image_size,
+            motion_scores=None if self.motion_scores is None else self.motion_scores[:, indices],
         )
 
     @classmethod
@@ -228,7 +237,7 @@ class PointTracks:
         ------
         ValueError
             If there is no frame, the frames are not numbered from 0 in order, or the point identifiers of a frame
-            are not the first identifiers of the last frame.
+            are not the first identifiers of the last frame, or only some frames have motion scores.
         """
         if not frames:
             raise ValueError("there must be at least one frame.")
@@ -240,6 +249,9 @@ class PointTracks:
         coordinates: Float64Array = np.full((len(frames), point_count, 2), np.nan)
         scores: Float64Array = np.zeros((len(frames), point_count))
         is_visible: BoolArray = np.zeros((len(frames), point_count), dtype=np.bool_)
+        motion_scores: Float64Array | None = (
+            None if frames[-1].motion_scores is None else np.zeros((len(frames), point_count))
+        )
         for frame in frames:
             count: int = len(frame)
             if not np.array_equal(frame.point_ids, point_ids[:count]):
@@ -247,6 +259,10 @@ class PointTracks:
             coordinates[frame.frame_index, :count] = frame.coordinates
             scores[frame.frame_index, :count] = frame.visibility_scores
             is_visible[frame.frame_index, :count] = frame.is_visible
+            if (frame.motion_scores is None) != (motion_scores is None):
+                raise ValueError("either every frame or none must have motion scores.")
+            if motion_scores is not None and frame.motion_scores is not None:
+                motion_scores[frame.frame_index, :count] = frame.motion_scores
         return cls(
             point_ids=point_ids,
             query_frame_indices=query_frame_indices,
@@ -254,6 +270,7 @@ class PointTracks:
             visibility_scores=scores,
             is_visible=is_visible,
             image_size=frames[-1].image_size,
+            motion_scores=motion_scores,
         )
 
     def __repr__(self) -> str:

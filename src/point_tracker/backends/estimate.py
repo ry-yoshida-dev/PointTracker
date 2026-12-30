@@ -11,7 +11,7 @@ from ..queries import QueryPoints
 @dataclass(frozen=True, eq=False)
 class TrackEstimate:
     """
-    Positions and visibility of points on consecutive frames, as a tracking model estimates them.
+    Positions, visibility and optionally motion of points on consecutive frames, as a tracking model estimates them.
 
     Attributes
     ----------
@@ -22,6 +22,9 @@ class TrackEstimate:
     visibility_scores : Float64Array
         Probability that each point is visible on each frame, in ``[0, 1]``, shape (F, N); 0 where it is not
         tracked.
+    motion_scores : Float64Array | None, optional
+        Probability that each point has moved in the world since its query frame, in ``[0, 1]``, shape (F, N); 0 where
+        it is not tracked, None when the model does not estimate it.
 
     Raises
     ------
@@ -32,6 +35,7 @@ class TrackEstimate:
     first_frame_index: int
     coordinates: Float64Array
     visibility_scores: Float64Array
+    motion_scores: Float64Array | None = None
 
     def __post_init__(self) -> None:
         if self.first_frame_index < 0:
@@ -44,9 +48,19 @@ class TrackEstimate:
             )
         if bool(((self.visibility_scores < 0.0) | (self.visibility_scores > 1.0)).any()):
             raise ValueError("visibility_scores must be in [0, 1].")
+        if self.motion_scores is None:
+            return
+        if self.motion_scores.shape != self.coordinates.shape[:2]:
+            raise ValueError(
+                f"motion_scores must have shape {self.coordinates.shape[:2]}. got {self.motion_scores.shape}"
+            )
+        if bool(((self.motion_scores < 0.0) | (self.motion_scores > 1.0)).any()):
+            raise ValueError("motion_scores must be in [0, 1].")
 
     @classmethod
-    def untracked(cls, first_frame_index: int, frame_count: int, point_count: int) -> "TrackEstimate":
+    def untracked(
+        cls, first_frame_index: int, frame_count: int, point_count: int, *, is_motion_estimated: bool = False
+    ) -> "TrackEstimate":
         """
         Build an estimate without any position.
 
@@ -58,6 +72,8 @@ class TrackEstimate:
             Number of frames.
         point_count : int
             Number of points.
+        is_motion_estimated : bool, optional
+            Whether the model estimates motion, so that the estimate has motion scores.
 
         Returns
         -------
@@ -68,6 +84,7 @@ class TrackEstimate:
             first_frame_index=first_frame_index,
             coordinates=np.full((frame_count, point_count, 2), np.nan),
             visibility_scores=np.zeros((frame_count, point_count)),
+            motion_scores=np.zeros((frame_count, point_count)) if is_motion_estimated else None,
         )
 
     @classmethod
@@ -94,7 +111,8 @@ class TrackEstimate:
         Raises
         ------
         ValueError
-            If the estimates are not consecutive or one holds more than ``point_count`` points.
+            If the estimates are not consecutive, one holds more than ``point_count`` points, or only some have motion
+            scores.
         """
         parts: list[TrackEstimate] = [estimate for estimate in estimates if estimate.frame_count]
         if not parts:
@@ -107,6 +125,9 @@ class TrackEstimate:
                 )
         if max(estimate.point_count for estimate in parts) > point_count:
             raise ValueError(f"an estimate holds more than {point_count} points.")
+        motion_parts: list[Float64Array] = [part.motion_scores for part in parts if part.motion_scores is not None]
+        if len(motion_parts) not in (0, len(parts)):
+            raise ValueError("either every estimate or none must have motion scores.")
         return cls(
             first_frame_index=parts[0].first_frame_index,
             coordinates=np.concatenate(
@@ -117,9 +138,8 @@ class TrackEstimate:
                     for part in parts
                 ]
             ),
-            visibility_scores=np.concatenate(
-                [np.pad(part.visibility_scores, ((0, 0), (0, point_count - part.point_count))) for part in parts]
-            ),
+            visibility_scores=cls._joined_scores([part.visibility_scores for part in parts], point_count),
+            motion_scores=cls._joined_scores(motion_parts, point_count) if motion_parts else None,
         )
 
     @property
@@ -179,6 +199,11 @@ class TrackEstimate:
         -------
         TrackEstimate
             Estimate with every frame of every point.
+
+        Raises
+        ------
+        ValueError
+            If only one of both estimates has motion scores.
         """
         columns: Int64Array = np.flatnonzero(queries.frame_indices > 0).astype(np.int64)
         if not len(columns):
@@ -190,6 +215,19 @@ class TrackEstimate:
         scores: Float64Array = self.visibility_scores.copy()
         coordinates[:, columns] = np.where(is_before[..., None], backward.coordinates[::-1], coordinates[:, columns])
         scores[:, columns] = np.where(is_before, backward.visibility_scores[::-1], scores[:, columns])
+        if (self.motion_scores is None) != (backward.motion_scores is None):
+            raise ValueError("either both estimates or none must have motion scores.")
+        motion_scores: Float64Array | None = None
+        if self.motion_scores is not None and backward.motion_scores is not None:
+            motion_scores = self.motion_scores.copy()
+            motion_scores[:, columns] = np.where(is_before, backward.motion_scores[::-1], motion_scores[:, columns])
         return TrackEstimate(
-            first_frame_index=self.first_frame_index, coordinates=coordinates, visibility_scores=scores
+            first_frame_index=self.first_frame_index,
+            coordinates=coordinates,
+            visibility_scores=scores,
+            motion_scores=motion_scores,
         )
+
+    @staticmethod
+    def _joined_scores(parts: Sequence[Float64Array], point_count: int) -> Float64Array:
+        return np.concatenate([np.pad(part, ((0, 0), (0, point_count - part.shape[1]))) for part in parts])
