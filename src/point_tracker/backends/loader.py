@@ -81,7 +81,7 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
             As ``assemble`` returns them.
         """
         configuration, models = self.read_checkpoint(checkpoint)
-        placement: TorchDevicePlacement = TorchDevicePlacement(self._execution.device, self._execution.precision)
+        placement: TorchDevicePlacement = self._placement()
         return self.assemble(
             configuration,
             {
@@ -163,6 +163,9 @@ class BackendLoader[ParametersT: "DataclassInstance", ConfigurationT: "Dataclass
         ValueError
             If the parameters ask for what exported models do not have.
         """
+
+    def _placement(self) -> TorchDevicePlacement:
+        return TorchDevicePlacement(self._execution.device, self._execution.precision)
 
     @staticmethod
     def _require_exported_iteration_count(requested: int | None, exported: int) -> None:

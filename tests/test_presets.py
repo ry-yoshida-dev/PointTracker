@@ -5,7 +5,7 @@ from typing import cast
 import pytest
 import yaml
 from dataclass_initializer import DataclassInitializer
-from inference_engine import RuntimeKind, RuntimeSettings
+from inference_engine import Precision, RuntimeKind, RuntimeSettings
 from model_downloader import WeightsSettings
 
 import point_tracker
@@ -39,7 +39,12 @@ def test_preset_sets_every_field_at_its_default() -> None:
         section: dict[str, object] = preset_section(path)
         # Every option is written out, so Hydra overrides of any of them need no "+".
         assert set(section) == {field.name for field in dataclasses.fields(PointTrackerSettings)}
-        assert section["execution"] == dataclasses.asdict(RuntimeSettings())
+        # The authors of CoWTracker2 run it in bfloat16 and decode 8 frames at a time.
+        is_cowtracker2: bool = path.parent.name == TrackerBackend.COWTRACKER2
+        execution: RuntimeSettings = (
+            RuntimeSettings(precision=Precision.BFLOAT16, batch_size=8) if is_cowtracker2 else RuntimeSettings()
+        )
+        assert section["execution"] == dataclasses.asdict(execution)
         defaults: dict[str, object] = dataclasses.asdict(TrackerBackend(path.parent.name).loader.PARAMETERS())
         if path.stem.endswith("_512"):
             defaults["model_size"] = {"width": 512, "height": 512}

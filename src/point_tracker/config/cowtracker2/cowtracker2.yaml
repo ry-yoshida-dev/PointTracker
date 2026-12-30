@@ -1,0 +1,43 @@
+point_tracker:
+  backend: cowtracker2
+  parameters:
+    support_radius: 28.0
+    support_spacing: 4.5
+    window_length: 125
+    window_stride: 125
+    max_memory_frames: 10
+    max_point_frames: 184320
+  weights:
+    name: cowtracker2
+    license: null
+    revision: null
+    is_pickle_allowed: false
+  visibility_threshold: null
+  execution:
+    device: auto
+    precision: bfloat16
+    batch_size: 8
+    runtime: pytorch
+    onnx_runtime:
+      accelerator: auto
+      tensorrt:
+        is_fp16_enabled: false
+        is_bf16_enabled: false
+        engine_cache_directory: null
+        timing_cache_directory: null
+        max_workspace_bytes: null
+        builder_optimization_level: 3
+      cuda:
+        memory_limit_bytes: null
+        arena_extend_strategy: next_power_of_two
+        convolution_algorithm_search: exhaustive
+        is_tf32_enabled: true
+      coreml:
+        compute_units: all
+        model_format: ml_program
+        specialization_strategy: default
+        is_low_precision_gpu_accumulation_allowed: false
+        model_cache_directory: null
+        fixed_batch_size: null
+    triton_url: localhost:8000
+    triton_protocol: http

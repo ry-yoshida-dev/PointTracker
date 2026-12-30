@@ -33,6 +33,12 @@ def test_every_backend_has_a_loader_taking_its_default_parameters(backend: Track
         (TrackerBackend.TRACK_ON, {"support_grid_size": -1}),
         (TrackerBackend.TRACK_ON, {"memory_size": 0}),
         (TrackerBackend.TRACK_ON, {"backbone_file": " "}),
+        (TrackerBackend.COWTRACKER2, {"support_radius": -1.0}),
+        (TrackerBackend.COWTRACKER2, {"support_spacing": 0.0}),
+        (TrackerBackend.COWTRACKER2, {"window_length": 1, "window_stride": 1}),
+        (TrackerBackend.COWTRACKER2, {"window_stride": 126}),
+        (TrackerBackend.COWTRACKER2, {"max_memory_frames": 0}),
+        (TrackerBackend.COWTRACKER2, {"max_point_frames": 0}),
     ],
 )
 def test_parameters_the_backend_cannot_apply_are_rejected(
@@ -71,7 +77,7 @@ from point_tracker import TrackerBackend
 TrackerBackend.TAPNEXT.loader
 loaded = {backend for backend in TrackerBackend if f"point_tracker.backends.{backend.value}.loader" in sys.modules}
 assert loaded == {TrackerBackend.TAPNEXT}, loaded
-assert not {"cotracker", "tapnet", "alltracker", "track_on"} & set(sys.modules)
+assert not {"cotracker", "tapnet", "alltracker", "track_on", "cowtracker2"} & set(sys.modules)
 """
     subprocess.run([sys.executable, "-c", script], check=True)
 
@@ -102,8 +108,8 @@ def test_new_tapnext_queries_start_from_zero_states_of_the_running_type() -> Non
     assert bool((joined.query_recurrent_state[0] == 1.0).all()) and not bool(joined.query_recurrent_state[1:].any())
 
 
-def test_only_tapir_cannot_track_online() -> None:
+def test_only_tapir_and_cowtracker2_cannot_track_online() -> None:
     offline: list[TrackerBackend] = [
         backend for backend in TrackerBackend if not backend.loader({}, RuntimeSettings()).IS_ONLINE_SUPPORTED
     ]
-    assert offline == [TrackerBackend.TAPIR]
+    assert offline == [TrackerBackend.TAPIR, TrackerBackend.COWTRACKER2]

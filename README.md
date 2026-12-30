@@ -6,9 +6,10 @@
 coordinates, a grid, the pixels of a mask, or every pixel) are tracked through a whole video offline, with points
 selected on any frame and tracked forward or in both directions, or online, taking one frame at a time and returning
 each frame once it has settled. Every backend returns the same `PointTracks` of coordinates and visibility,
-convertible to `geometry.Points2D`. Models are swapped by configuration only, through `PointTrackerSettings` or a YAML
-preset under [config/](src/point_tracker/config/README.md), and run on PyTorch, or on ONNX Runtime or a Triton
-Inference Server after an export, with the same code and results.
+convertible to `geometry.Points2D`, and CoWTracker2 also tells which points move in the world. Models are swapped by
+configuration only, through `PointTrackerSettings` or a YAML preset under
+[config/](src/point_tracker/config/README.md), and run on PyTorch, or on ONNX Runtime or a Triton Inference Server after
+an export, with the same code and results.
 
 | Backend | Models | Presets | Offline | Online |
 | ------- | ------ | ------- | ------- | ------ |
@@ -18,13 +19,14 @@ Inference Server after an export, with the same code and results.
 | `tapnext` | BootsTAPNext, TAPNext++, VimoTracker-Fast | `bootstapnext`, `tapnextpp`, `tapnextpp_512`, `vimo_fast` | yes | yes |
 | `alltracker` | AllTracker | `alltracker`, `alltracker_kubric`, `tiny`, `tiny_kubric` | yes | yes (delay of up to one window) |
 | `track_on` | Track-On-R | `track_on_r` | by replaying the frames | yes |
+| `cowtracker2` (noncommercial research only) | CoWTracker2 | `cowtracker2` | yes | no |
 
 Module details are in [src/point_tracker/](src/point_tracker/README.md).
 
 ## Installation
 
-Add the package with the extra of each backend you use (`cotracker`, `tapnet`, `alltracker`, `track_on`), plus `onnx` or
-`triton` for those runtimes:
+Add the package with the extra of each backend you use (`cotracker`, `tapnet`, `alltracker`, `track_on`, `cowtracker2`),
+plus `onnx` or `triton` for those runtimes:
 
 ```bash
 uv pip install "point-tracker[cotracker]" --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/
@@ -40,6 +42,12 @@ the AllTracker weights MIT. The Track-On-R weights are MIT too, but run on a DIN
 which the catalog downloads from a gated Hub repository: accept its license there and log in first. Most were also
 trained on data whose terms are not established, as
 [backends](src/point_tracker/backends/README.md) tells.
+
+**The `cowtracker2` extra and its weights are for noncommercial research only.** PointTracker itself is MIT, but the
+CoWTracker2 package and weights are under Meta's
+[FAIR Noncommercial Research License](https://github.com/facebookresearch/cowtracker2/blob/main/LICENSE), which forbids
+using them "or any outputs or results" of them, such as tracks, "in connection with any commercial uses or for any uses
+other than Noncommercial Research Uses". No other extra installs them.
 
 ## Usage
 
@@ -72,6 +80,17 @@ selectors = {
 }
 tracks = tracker.track(frames, selectors)  # is_bidirectional=False leaves the frames before each selection out
 object_tracks = tracks.select(tracks.point_ids[tracks.query_frame_indices == 40])
+```
+
+Tell points that move in the world from those only the camera moves, which CoWTracker2 estimates and other backends leave
+`None`:
+
+```python
+settings = PointTrackerSettings(backend=TrackerBackend.COWTRACKER2, weights=WeightsSettings(name="cowtracker2"))
+tracks = TrackerLoader.load_offline(settings).track(frames, {0: GridPointSelector.with_spacing(16.0)})
+tracks.motion_scores  # probability that each point has moved since its query frame, (frames, points)
+is_moving = tracks.is_moving()  # from 0.5, the authors' threshold; is_moving(0.8) is stricter
+static_tracks = tracks.select(tracks.point_ids[~is_moving.any(axis=0)])
 ```
 
 Track a camera with the online checkpoint:

@@ -14,13 +14,13 @@ authors' predictors on real checkpoints (marked `slow`, skipped unless `pytest -
 | [sample_video.py](./sample_video.py) | Frames of a real video for the tests on released checkpoints. |
 | [drifting/](./drifting/README.md) | Offline and online fake models whose points drift one pixel right per frame after their query frame. |
 | [drift_backend/](./drift_backend/README.md) | Toy backend with an exportable model, for loading and exporting. |
-| [stub_backends/](./stub_backends/README.md) | Stub models of TAPIR, causal TAPIR, TAPNext and Track-On. |
+| [stub_backends/](./stub_backends/README.md) | Stub models of TAPIR, causal TAPIR, TAPNext, Track-On and CoWTracker2. |
 | [stub_hub.py](./stub_hub.py) | `StubHub`: stands in for the Hugging Face Hub. |
 | [code_on_load.py](./code_on_load.py) | `CodeOnLoad`: an object that runs code when unpickled. |
 | [test_point_selectors.py](./test_point_selectors.py) | Grid layouts, the coordinates, grid, mask and dense selectors, and reversed query points. |
 | [test_frame_window.py](./test_frame_window.py) | `FrameWindow` sliding, padding and size checks. |
 | [test_frame_adapters.py](./test_frame_adapters.py) | CoTracker frame resizing and coordinate round trips, one-pixel frames included. |
-| [test_results.py](./test_results.py) | `PointTracks` selection, frames and gathering, conversion to `Points2D`, visibility checks, `TrackEstimate` joining and `TrackRenderer`. |
+| [test_results.py](./test_results.py) | `PointTracks` selection, frames and gathering, conversion to `Points2D`, visibility checks, `TrackEstimate` joining, motion scores and `TrackRenderer`. |
 | [test_track_renderer.py](./test_track_renderer.py) | `TrackRenderer` markers, trails, occluded and untracked points, stable colors, frame inputs and rejected arguments. |
 | [test_offline_tracker.py](./test_offline_tracker.py) | Numbering of points, both tracking directions, no points, the visibility threshold, and gathering and checks of frames. |
 | [test_online_tracker.py](./test_online_tracker.py) | Settling after the model's delay, gathering into tracks, finishing, frame size checks and trackers for new videos. |
@@ -37,4 +37,6 @@ authors' predictors on real checkpoints (marked `slow`, skipped unless `pytest -
 | [test_track_on.py](./test_track_on.py) | Track-On on stub models: resizing, support grid, memory of joining points, replay, and which backbone file is read. |
 | [test_track_on_pretrained.py](./test_track_on_pretrained.py) | Track-On-R offline, online and exported to ONNX matching the authors' predictor on a real video (slow). |
 | [track_on_r_reference.json](./track_on_r_reference.json) | What the authors' Track-On-R predictor, which cannot be installed, gave for that video. |
+| [test_cowtracker2.py](./test_cowtracker2.py) | CoWTracker2 on stub models: both directions, support points, windows, points without a frame to track to, motion of the results, defaults and precision. |
+| [test_cowtracker2_pretrained.py](./test_cowtracker2_pretrained.py) | CoWTracker2 matching the authors' tracker on a real video (slow, 6 GB of memory). |
 | [test_presets.py](./test_presets.py) | Every YAML preset setting every field and every parameter of its backend and building settings, presets for every backend, and a catalog declaring exactly the preset checkpoints. |

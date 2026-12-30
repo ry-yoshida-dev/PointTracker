@@ -1,3 +1,4 @@
+import dataclasses
 import re
 import subprocess
 import sys
@@ -10,6 +11,7 @@ from license_kit import (
     UNDECLARED_LICENSE,
     IntendedUse,
     License,
+    LicenseExpression,
     Permission,
     UseAssessment,
     UsePolicy,
@@ -26,6 +28,7 @@ from model_downloader import (
 
 from point_tracker import TRACKER_WEIGHTS
 from point_tracker.backends.dinov3_license import DINOV3_LICENSE
+from point_tracker.backends.fair_noncommercial_license import FAIR_NONCOMMERCIAL_LICENSE
 from point_tracker.loading import CheckpointResolver
 
 from .code_on_load import CodeOnLoad
@@ -191,6 +194,7 @@ def test_commercial_use_follows_the_license_and_training_data() -> None:
     assert {name for name, permission in permissions.items() if permission is Permission.PROHIBITED} == {
         "cotracker3-scaled-offline",
         "cotracker3-scaled-online",
+        "cowtracker2",
         "vimo-fast",
     }
 
@@ -199,6 +203,15 @@ def test_use_of_track_on_is_assessed_with_the_license_of_its_backbone() -> None:
     assessment: UseAssessment = UseAssessment.of(TRACKER_WEIGHTS.get("track-on-r").license, use(is_commercial=True))
 
     assert DINOV3_LICENSE in assessment.licenses and License.MIT.definition in assessment.licenses
+
+
+def test_cowtracker2_is_refused_outside_of_noncommercial_research() -> None:
+    license: LicenseExpression = TRACKER_WEIGHTS.get("cowtracker2").license
+    other_use: IntendedUse = dataclasses.replace(use(is_commercial=False), is_research_only=False)
+
+    assert UseAssessment.of(license, use(is_commercial=False)).permission is Permission.ALLOWED
+    assert UseAssessment.of(license, other_use).permission is Permission.PROHIBITED
+    assert {FAIR_NONCOMMERCIAL_LICENSE, DINOV3_LICENSE} <= set(UseAssessment.of(license, other_use).licenses)
 
 
 def test_importing_the_package_opens_no_connection() -> None:

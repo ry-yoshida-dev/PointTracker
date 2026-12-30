@@ -17,6 +17,13 @@ the API.
   `track_on/track_on_r`: tracks online and whole videos, as the authors' predictor does with its support grid. The
   weights are MIT; the DINOv3 backbone they run on is downloaded from Meta's gated repository, under the DINOv3 License,
   or read from `parameters.backbone_file`.
+- The `cowtracker2` backend (`cowtracker2` extra) with CoWTracker2, `cowtracker2` in the catalog with the preset
+  `cowtracker2/cowtracker2`: tracks whole videos in both directions. **Its package and weights are for noncommercial
+  research only**, under the FAIR Noncommercial Research License, which also covers the tracks they give.
+- `motion_scores` of `PointTracks`, `PointFrame`, `PointTrajectory` and `TrackEstimate`: the probability that a point has
+  moved in the world since its query frame, `None` for models that do not estimate it. `is_moving()` of the first three
+  applies a threshold, by default 0.5. Only CoWTracker2 estimates it.
+- `OfflineTrackingModel.is_motion_estimated`, false unless a backend sets it.
 
 ### Changed
 

@@ -8,7 +8,7 @@ version = "0.4.1"
 authors = [
   { name = "Ryuto Yoshida" },
 ]
-description = "Unified interface for pixel-level point tracking with CoTracker3, TAPIR, TAPNext, VimoTracker-Fast, AllTracker and Track-On-R."
+description = "Unified interface for pixel-level point tracking with CoTracker3, TAPIR, TAPNext, VimoTracker-Fast, AllTracker, Track-On-R and CoWTracker2."
 readme = "README.md"
 requires-python = ">=3.12"
 classifiers = [
@@ -42,6 +42,8 @@ cotracker = ["cotracker>=3.0.0"]
 tapnet = ["tapnet>=0.1.0", "safetensors>=0.4"]
 alltracker = ["alltracker>=0.1.0"]
 track_on = ["track-on>=0.1.0"]
+# Noncommercial research use only: the package is under the FAIR Noncommercial Research License, not MIT.
+cowtracker2 = ["cowtracker2>=0.1.0"]
 onnx = ["inference-engine[onnx]>=0.8.0"]
 triton = ["inference-engine[triton]>=0.8.0"]
 dev = [
@@ -99,7 +101,7 @@ convention = "numpy"
 
 [tool.uv]
 exclude-newer = "7 days"
-exclude-newer-package = {alltracker = false, array-type = false, array-utility = false, cartesian-axis-3d = false, color = false, cotracker = false, dataclass-initializer = false, file-downloader = false, geometry = false, handedness-rotation = false, hugging-face-account = false, image-container = false, image-drawing = false, image-tools = false, inference-engine = false, license-kit = false, model-downloader = false, parameter-validator = false, rotation = false, tapnet = false, torch-modules = false, track-on = false, units = false, video-handler = false}
+exclude-newer-package = {alltracker = false, array-type = false, array-utility = false, cartesian-axis-3d = false, color = false, cotracker = false, cowtracker2 = false, dataclass-initializer = false, file-downloader = false, geometry = false, handedness-rotation = false, hugging-face-account = false, image-container = false, image-drawing = false, image-tools = false, inference-engine = false, license-kit = false, model-downloader = false, parameter-validator = false, rotation = false, tapnet = false, torch-modules = false, track-on = false, units = false, video-handler = false}
 
 [[tool.uv.index]]
 name = "ry-yoshida-dev"
@@ -110,6 +112,7 @@ alltracker = {index = "ry-yoshida-dev"}
 array-type = {index = "ry-yoshida-dev"}
 color = {index = "ry-yoshida-dev"}
 cotracker = {index = "ry-yoshida-dev"}
+cowtracker2 = {index = "ry-yoshida-dev"}
 dataclass-initializer = {index = "ry-yoshida-dev"}
 file-downloader = {index = "ry-yoshida-dev"}
 geometry = {index = "ry-yoshida-dev"}

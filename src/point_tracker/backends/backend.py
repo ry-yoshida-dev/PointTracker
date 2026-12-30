@@ -5,6 +5,7 @@ if TYPE_CHECKING:
     from .alltracker.loader import AllTrackerBackendLoader
     from .causal_tapir.loader import CausalTapirBackendLoader
     from .cotracker3.loader import CoTracker3BackendLoader
+    from .cowtracker2.loader import CowTracker2BackendLoader
     from .tapir.loader import TapirBackendLoader
     from .tapnext.loader import TapNextBackendLoader
     from .track_on.loader import TrackOnBackendLoader
@@ -16,6 +17,7 @@ if TYPE_CHECKING:
         | TapNextBackendLoader
         | AllTrackerBackendLoader
         | TrackOnBackendLoader
+        | CowTracker2BackendLoader
     )
 
 
@@ -45,6 +47,9 @@ class TrackerBackend(StrEnum):
     TRACK_ON : str
         Track-On-R (``track_on`` extra): tracks points jointly with a transformer that remembers past frames, on
         DINOv3 features, online, settling every frame as it arrives.
+    COWTRACKER2 : str
+        CoWTracker2 (``cowtracker2`` extra), for noncommercial research only: tracks points jointly over clips of up to
+        125 frames that it sees at once, and tells points that move in the world from those only the camera moves.
     """
 
     COTRACKER3 = "cotracker3"
@@ -53,6 +58,7 @@ class TrackerBackend(StrEnum):
     TAPNEXT = "tapnext"
     ALLTRACKER = "alltracker"
     TRACK_ON = "track_on"
+    COWTRACKER2 = "cowtracker2"
 
     @property
     def loader(self) -> "type[AnyBackendLoader]":
@@ -89,3 +95,7 @@ class TrackerBackend(StrEnum):
                 from .track_on.loader import TrackOnBackendLoader
 
                 return TrackOnBackendLoader
+            case TrackerBackend.COWTRACKER2:
+                from .cowtracker2.loader import CowTracker2BackendLoader
+
+                return CowTracker2BackendLoader
