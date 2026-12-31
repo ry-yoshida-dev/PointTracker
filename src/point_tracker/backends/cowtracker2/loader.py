@@ -81,7 +81,7 @@ class CowTracker2BackendLoader(BackendLoader[CowTracker2Parameters, CowTracker2C
 
         architecture: CowTracker2Config = CowTracker2Config()
         graphs: CowTracker2Graphs = CowTracker2Graphs.from_checkpoint(
-            checkpoint.path, MatrixPrecision.FLOAT32, architecture
+            checkpoint.weights_path, MatrixPrecision.FLOAT32, architecture
         )
         model_height, model_width = architecture.input_size
         sources: dict[str, OnnxModelSource] = {

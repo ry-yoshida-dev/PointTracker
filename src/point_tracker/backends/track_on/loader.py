@@ -64,7 +64,7 @@ class TrackOnBackendLoader(BackendLoader[TrackOnParameters, TrackOnCheckpointCon
         architecture: TrackOnConfig = TrackOnConfig(
             memory_size=self._parameters.memory_size or TrackOnCheckpointConfiguration.DEFAULT_MEMORY_SIZE
         )
-        models: TrackOnModels = TrackOnModels.from_checkpoint(checkpoint.path, backbone, architecture)
+        models: TrackOnModels = TrackOnModels.from_checkpoint(checkpoint.weights_path, backbone, architecture)
         model_height, model_width = architecture.input_size
         configuration: TrackOnCheckpointConfiguration = TrackOnCheckpointConfiguration(
             model_height=model_height, model_width=model_width, memory_size=architecture.memory_size
@@ -118,13 +118,13 @@ class TrackOnBackendLoader(BackendLoader[TrackOnParameters, TrackOnCheckpointCon
             if not backbone.is_file():
                 raise FileNotFoundError(f"parameters.backbone_file is no file. got {backbone}")
             return backbone
-        if not checkpoint.companion_paths:
+        if not checkpoint.additional_file_paths:
             raise ValueError(
-                f"{checkpoint.path.name} comes without its DINOv3 backbone. Set parameters.backbone_file to a local "
-                + "model.safetensors of facebook/dinov3-vits16plus-pretrain-lvd1689m, or name weights of the catalog, "
+                f"{checkpoint.weights_path.name} comes without its DINOv3 backbone. Set parameters.backbone_file to a "
+                + "local model.safetensors of facebook/dinov3-vits16plus-pretrain-lvd1689m, or name weights of the catalog, "
                 + "which bring it."
             )
-        return checkpoint.companion_paths[0]
+        return checkpoint.additional_file_paths[0]
 
     def _sources(self, models: "TrackOnModels") -> dict[str, OnnxModelSource]:
         return {

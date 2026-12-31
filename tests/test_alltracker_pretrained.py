@@ -42,7 +42,9 @@ SCORE_TOLERANCE: float = 1e-3
 
 
 def checkpoint_path() -> Path:
-    return CheckpointResolver.resolve(WeightsSettings(name="aharley/alltracker/alltracker.pth"), ModelDownloader()).path
+    return CheckpointResolver.resolve(
+        WeightsSettings(name="aharley/alltracker/alltracker.pth"), ModelDownloader()
+    ).weights_path
 
 
 def upstream_tracks(

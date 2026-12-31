@@ -33,7 +33,7 @@ class CheckpointRepository:
         weights_license: LicenseExpression,
         origin: WorkOrigin,
         training_datasets: tuple[DatasetTerms, ...] = (),
-        companions: tuple[RemoteFile, ...] = (),
+        additional_files: tuple[RemoteFile, ...] = (),
     ) -> ModelWeights:
         """
         Declare one checkpoint of the repository.
@@ -55,7 +55,7 @@ class CheckpointRepository:
             Authors, project and paper to credit.
         training_datasets : tuple[DatasetTerms, ...]
             Datasets with known terms the weights were trained on, backbone pre-training included.
-        companions : tuple[RemoteFile, ...]
+        additional_files : tuple[RemoteFile, ...]
             Further files the checkpoint needs, such as a backbone it leaves out, whose license ``weights_license``
             includes.
 
@@ -71,12 +71,11 @@ class CheckpointRepository:
         """
         return ModelWeights(
             name=name,
-            file=self.remote_file(filename, sha256=sha256, size_bytes=size_bytes),
+            files=(self.remote_file(filename, sha256=sha256, size_bytes=size_bytes), *additional_files),
             weight_format=CheckpointFormat.from_filename(filename),
             weights_license=weights_license,
             origin=origin,
             training_datasets=training_datasets,
-            companions=companions,
         )
 
     def remote_file(self, filename: str, *, sha256: str, size_bytes: int) -> RemoteFile:

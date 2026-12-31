@@ -28,12 +28,11 @@ def frames_of(count: int) -> ImageBatch:
     return ImageBatch.from_tensor(torch.zeros((count, 3, SIZE, SIZE), dtype=torch.uint8))
 
 
-def checkpoint_of(directory: Path, *companions: Path) -> DownloadedModel:
+def checkpoint_of(directory: Path, *additional_files: Path) -> DownloadedModel:
     return DownloadedModel(
-        path=directory / "track_on_r.pt",
-        companion_paths=companions,
+        weights_path=directory / "track_on_r.pt",
+        additional_file_paths=additional_files,
         directory=directory,
-        weights=None,
         license=UNDECLARED_LICENSE,
     )
 
@@ -168,7 +167,7 @@ def test_backbone_of_the_catalog_is_taken_unless_a_file_is_given(tmp_path: Path,
             TrackOnBackendLoader(parameters, RuntimeSettings()).read_checkpoint(checkpoint)
     with pytest.raises(ValueError, match="no weights"):
         TrackOnBackendLoader({"backbone_file": str(own)}, RuntimeSettings()).read_checkpoint(
-            dataclasses.replace(checkpoint, companion_paths=())
+            dataclasses.replace(checkpoint, additional_file_paths=())
         )
 
     assert read_backbones == [companion, own, own]

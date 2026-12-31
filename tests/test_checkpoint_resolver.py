@@ -79,7 +79,7 @@ def test_catalog_checkpoint_is_downloaded_as_declared(
     def download(self: ModelDownloader, weights: ModelWeights) -> DownloadedModel:
         requested.append(weights)
         return DownloadedModel(
-            path=tmp_path, companion_paths=(), directory=tmp_path, weights=weights, license=weights.license
+            weights_path=tmp_path, additional_file_paths=(), directory=tmp_path, license=weights.license
         )
 
     monkeypatch.setattr(ModelDownloader, "download", download)
@@ -109,8 +109,20 @@ def test_catalog_checkpoint_declares_its_own_license(hub: StubHub, tmp_path: Pat
 def test_other_hub_file_keeps_loading_without_settings(hub: StubHub, tmp_path: Path) -> None:
     model: DownloadedModel = CheckpointResolver.resolve(WeightsSettings(name=OTHER_PATH), downloader(tmp_path))
 
-    assert model.path == hub.file and model.license == UNDECLARED_LICENSE
+    assert model.weights_path == hub.file and model.license == UNDECLARED_LICENSE
     assert set(hub.requests) == {("Someone/Trackers", "folder/My Model.pth", "main")}
+
+
+def test_weights_are_named_without_a_download(hub: StubHub) -> None:
+    names: dict[str, str] = {
+        str(hub.file): "checkpoint.pth",
+        CATALOG_NAME: CATALOG_NAME,
+        CATALOG_PATH: CATALOG_NAME,
+        OTHER_PATH: "someone-trackers-folder-my-model.pth",
+    }
+    for name, expected in names.items():
+        assert CheckpointResolver.get_weights_name(WeightsSettings(name=name)) == expected
+    assert not hub.requests
 
 
 def test_other_hub_file_comes_from_the_revision(hub: StubHub, tmp_path: Path) -> None:
@@ -148,7 +160,7 @@ def test_other_hub_file_running_code_is_refused(hub: StubHub, tmp_path: Path) ->
 def test_local_file_is_used_as_is(hub: StubHub, tmp_path: Path) -> None:
     model: DownloadedModel = CheckpointResolver.resolve(WeightsSettings(name=str(hub.file)), downloader(tmp_path))
 
-    assert model.path == hub.file and model.weights is None
+    assert model.weights_path == hub.file
     assert not hub.requests
 
 
@@ -161,7 +173,7 @@ def test_local_file_goes_before_the_hub(hub: StubHub, tmp_path: Path, monkeypatc
     model: DownloadedModel = CheckpointResolver.resolve(
         WeightsSettings(name=CATALOG_PATH, license=License.MIT), downloader(tmp_path)
     )
-    assert model.path.samefile(local)
+    assert model.weights_path.samefile(local)
     assert not hub.requests
 
 
@@ -173,11 +185,11 @@ def test_missing_file_is_rejected(name: str) -> None:
 
 @pytest.mark.parametrize("weights", TRACKER_WEIGHTS, ids=lambda weights: weights.name)
 def test_catalog_weights_are_pinned_and_scanned(weights: ModelWeights) -> None:
-    for file in weights.files:
+    for file in weights.remote_files:
         (source,) = file.sources
         assert isinstance(source, HuggingFaceSource) and COMMIT_HASH.fullmatch(source.revision)
         assert file.sha256 is not None and file.size_bytes is not None
-    is_safetensors: bool = weights.file.filename.endswith(".safetensors")
+    is_safetensors: bool = weights.remote_files[0].filename.endswith(".safetensors")
     assert weights.weight_format is (WeightFormat.SAFETENSORS if is_safetensors else WeightFormat.PICKLE)
     assert UseAssessment.of(weights.license, use(is_commercial=False)).permission is Permission.ALLOWED
 

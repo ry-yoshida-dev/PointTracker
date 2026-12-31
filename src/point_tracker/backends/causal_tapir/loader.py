@@ -60,7 +60,8 @@ class CausalTapirBackendLoader(BackendLoader[TapirParameters, CausalTapirCheckpo
             self._parameters.iteration_count or CausalTapirCheckpointConfiguration.DEFAULT_ITERATION_COUNT
         )
         graphs: CausalTapirGraphs = CausalTapirGraphs.from_checkpoint(
-            checkpoint.path, TapirConfig.for_video_size((size.height, size.width), iteration_count=iteration_count)
+            checkpoint.weights_path,
+            TapirConfig.for_video_size((size.height, size.width), iteration_count=iteration_count),
         )
         history_shape: torch.Size = graphs.initial_state(1).input_history.shape
         configuration: CausalTapirCheckpointConfiguration = CausalTapirCheckpointConfiguration(

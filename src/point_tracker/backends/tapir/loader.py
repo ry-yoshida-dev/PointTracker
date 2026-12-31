@@ -60,7 +60,7 @@ class TapirBackendLoader(BackendLoader[TapirParameters, TapirCheckpointConfigura
             iteration_count=self._parameters.iteration_count or TapirCheckpointConfiguration.DEFAULT_ITERATION_COUNT,
         )
         graphs: TapirGraphs = TapirGraphs.from_checkpoint(
-            checkpoint.path,
+            checkpoint.weights_path,
             TapirConfig.for_video_size((size.height, size.width), iteration_count=configuration.iteration_count),
         )
         return configuration, self._sources(graphs, configuration)

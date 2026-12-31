@@ -46,7 +46,7 @@ TOLERANCE_PIXELS: float = 1e-2
 
 
 def checkpoint_file(name: str) -> Path:
-    return CheckpointResolver.resolve(WeightsSettings(name=name), ModelDownloader()).path
+    return CheckpointResolver.resolve(WeightsSettings(name=name), ModelDownloader()).weights_path
 
 
 def model_frames(video: ImageBatch) -> torch.Tensor:

@@ -59,7 +59,7 @@ class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointCon
 
         size: ImageSize = self._parameters.model_size.size or TapNextCheckpointConfiguration.DEFAULT_MODEL_SIZE
         graphs: TapNextGraphs = TapNextGraphs(
-            step=TapNextStep(self._network(checkpoint.path), (size.height, size.width)).eval(),
+            step=TapNextStep(self._network(checkpoint.weights_path), (size.height, size.width)).eval(),
             certainty=TapNextCertainty().eval(),
         )
         convolution_shape: torch.Size = graphs.step.initial_state(1).video_convolution_state.shape

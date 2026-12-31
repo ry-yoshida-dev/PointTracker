@@ -59,7 +59,7 @@ class AllTrackerBackendLoader(BackendLoader[AllTrackerParameters, AllTrackerChec
         from alltracker.graphs import AllTrackerGraphs
 
         graphs: AllTrackerGraphs = AllTrackerGraphs.from_checkpoint(
-            checkpoint.path,
+            checkpoint.weights_path,
             iteration_count=self._parameters.iteration_count
             or AllTrackerCheckpointConfiguration.DEFAULT_ITERATION_COUNT,
         )

@@ -41,7 +41,7 @@ WEIGHTS: WeightsSettings = WeightsSettings(name="cowtracker2")
 
 
 def upstream_tracks(video: ImageBatch) -> dict[str, np.ndarray]:
-    path: Path = CheckpointResolver.resolve(WEIGHTS, ModelDownloader()).path
+    path: Path = CheckpointResolver.resolve(WEIGHTS, ModelDownloader()).weights_path
     with _skip_init():
         model: cowtracker2.CoWTracker2 = cowtracker2.CoWTracker2()
     model.load_state_dict(load_file(path), assign=True)

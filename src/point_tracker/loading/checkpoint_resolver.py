@@ -88,6 +88,35 @@ class CheckpointResolver:
             raise
 
     @classmethod
+    def get_weights_name(cls, settings: WeightsSettings) -> str:
+        """
+        Get the name to credit the weights by, without downloading them.
+
+        Parameters
+        ----------
+        settings : WeightsSettings
+            Weights that `resolve` finds.
+
+        Returns
+        -------
+        str
+            File name of a local checkpoint, name in the catalog, or a name made of the Hub path of another file.
+
+        Raises
+        ------
+        FileNotFoundError
+            If the name is neither an existing file, a name of the catalog nor a Hub file path.
+        """
+        local: Path = Path(settings.name).expanduser()
+        if local.is_file():
+            return local.name
+        if settings.name in TRACKER_WEIGHTS:
+            return settings.name
+        source: HuggingFaceSource = cls._source(settings)
+        declared: ModelWeights | None = cls._declared(source)
+        return cls._undeclared_name(source) if declared is None else declared.name
+
+    @classmethod
     def _source(cls, settings: WeightsSettings) -> HuggingFaceSource:
         parts: list[str] = settings.name.strip("/").split("/")
         if Path(settings.name).expanduser().is_absolute() or len(parts) < cls.HUB_PATH_MINIMUM_PARTS:
@@ -104,7 +133,7 @@ class CheckpointResolver:
     @staticmethod
     def _declared(source: HuggingFaceSource) -> ModelWeights | None:
         for weights in TRACKER_WEIGHTS:
-            for candidate in weights.file.sources:
+            for candidate in weights.remote_files[0].sources:
                 if (
                     isinstance(candidate, HuggingFaceSource)
                     and candidate.repository_id == source.repository_id
@@ -113,14 +142,18 @@ class CheckpointResolver:
                     return weights
         return None
 
+    @staticmethod
+    def _undeclared_name(source: HuggingFaceSource) -> str:
+        hub_path: str = f"{source.repository_id}/{source.filename}"
+        return re.sub(r"[^a-z0-9._-]+", "-", hub_path.lower()).lstrip("._-")
+
     @classmethod
     def _undeclared(cls, source: HuggingFaceSource, settings: WeightsSettings) -> ModelWeights:
         if settings.is_pickle_allowed:
             raise ValueError(f"is_pickle_allowed is for transformers checkpoints. got {settings}")
-        hub_path: str = f"{source.repository_id}/{source.filename}"
         return ModelWeights(
-            name=re.sub(r"[^a-z0-9._-]+", "-", hub_path.lower()).lstrip("._-"),
-            file=RemoteFile(filename=Path(source.filename).name, sources=(source,)),
+            name=cls._undeclared_name(source),
+            files=(RemoteFile(filename=Path(source.filename).name, sources=(source,)),),
             weight_format=CheckpointFormat.from_filename(source.filename),
             weights_license=TRACKER_WEIGHTS.license_of(settings),
             origin=WorkOrigin(

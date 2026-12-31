@@ -43,7 +43,7 @@ TRACK_ON_WEIGHTS: tuple[ModelWeights, ...] = (
             paper_url="https://arxiv.org/abs/2603.12217",
         ),
         training_datasets=(DatasetTerms.IMAGENET_1K, DatasetTerms.IMAGENET_21K),
-        companions=(
+        additional_files=(
             _BACKBONE_REPOSITORY.remote_file(
                 "model.safetensors",
                 sha256="208146e499dace99e4c9376ddb8a26f77d64c31c46c4dc4b86ff8bc63b0235e2",

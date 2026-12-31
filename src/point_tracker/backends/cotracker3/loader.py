@@ -61,7 +61,7 @@ class CoTracker3BackendLoader(BackendLoader[CoTracker3Parameters, CoTracker3Chec
 
         iteration_count: int = self._parameters.iteration_count or self.DEFAULT_ITERATION_COUNT
         graphs: CoTrackerThreeGraphs = CoTrackerThreeGraphs.from_checkpoint(
-            checkpoint.path, iteration_count=iteration_count
+            checkpoint.weights_path, iteration_count=iteration_count
         )
         model_height, model_width = graphs.model_resolution
         configuration: CoTracker3CheckpointConfiguration = CoTracker3CheckpointConfiguration(

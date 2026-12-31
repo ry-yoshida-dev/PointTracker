@@ -31,7 +31,9 @@ pytestmark = pytest.mark.slow
 
 
 def hub_file(name: str) -> str:
-    return str(CheckpointResolver.resolve(WeightsSettings(name=f"facebook/cotracker3/{name}"), ModelDownloader()).path)
+    return str(
+        CheckpointResolver.resolve(WeightsSettings(name=f"facebook/cotracker3/{name}"), ModelDownloader()).weights_path
+    )
 
 
 def test_offline_matches_the_authors_predictor(video_path: Path) -> None:
