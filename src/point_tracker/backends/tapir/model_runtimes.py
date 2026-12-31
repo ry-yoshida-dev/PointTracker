@@ -32,7 +32,7 @@ class TapirModelRuntimes(ModelRuntimes):
     TRACK_REFINER: ClassVar[str] = "track_refiner"
 
     @staticmethod
-    def at(role: str, size: ImageSize) -> str:
+    def get_role(role: str, size: ImageSize) -> str:
         """
         Name the model of a role that takes feature grids of one resolution.
 
@@ -69,7 +69,7 @@ class TapirModelRuntimes(ModelRuntimes):
             Low resolution features (F, h / 8, w / 8, 256) and high resolution features (F, h / 4, w / 4, 128).
         """
         outputs: dict[str, torch.Tensor] = self.run_in_batches(
-            self.at(self.ENCODER, size), "frames", frames, batch_size
+            self.get_role(self.ENCODER, size), "frames", frames, batch_size
         )
         return outputs["low_resolution_features"], outputs["high_resolution_features"]
 
@@ -93,7 +93,7 @@ class TapirModelRuntimes(ModelRuntimes):
         tuple[torch.Tensor, torch.Tensor]
             Low (N, 256) and high (N, 128) resolution query features.
         """
-        outputs: dict[str, torch.Tensor] = self.runtimes[self.at(self.QUERY_SAMPLER, size)].run_tensors(
+        outputs: dict[str, torch.Tensor] = self.runtimes[self.get_role(self.QUERY_SAMPLER, size)].run_tensors(
             {
                 "low_resolution_features": features[0],
                 "high_resolution_features": features[1],
@@ -169,7 +169,7 @@ class TapirModelRuntimes(ModelRuntimes):
         TapirLogits
             Refined tracks and logits.
         """
-        outputs: dict[str, torch.Tensor] = self.runtimes[self.at(self.TRACK_REFINER, size)].run_tensors(
+        outputs: dict[str, torch.Tensor] = self.runtimes[self.get_role(self.TRACK_REFINER, size)].run_tensors(
             {
                 "low_resolution_features": features[0],
                 "high_resolution_features": features[1],

@@ -111,7 +111,7 @@ class TapNextBackendLoader(BackendLoader[TapNextParameters, TapNextCheckpointCon
     def _network(checkpoint: Path) -> "TapNextNetwork":
         from tapnet.graphs.tapnext import TapNextConfig, TapNextNetwork
 
-        if CheckpointFormat.of(checkpoint.name) is not WeightFormat.SAFETENSORS:
+        if CheckpointFormat.from_filename(checkpoint.name) is not WeightFormat.SAFETENSORS:
             return TapNextNetwork.from_checkpoint(checkpoint)
         from safetensors.torch import load_file  # pyright: ignore[reportUnknownVariableType]
 

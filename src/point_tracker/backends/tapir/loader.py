@@ -148,14 +148,14 @@ class TapirBackendLoader(BackendLoader[TapirParameters, TapirCheckpointConfigura
                 features[size] = graphs.encoder(frames)
                 query_features[size] = graphs.query_sampler(*features[size], query_points)
                 sources |= {
-                    TapirModelRuntimes.at(TapirModelRuntimes.ENCODER, size): OnnxModelSource(
+                    TapirModelRuntimes.get_role(TapirModelRuntimes.ENCODER, size): OnnxModelSource(
                         module=graphs.encoder,
                         example_inputs={"frames": frames},
                         output_names=graphs.encoder.output_names,
                         dynamic_axes=graphs.encoder.dynamic_axes,
                         is_batched=True,
                     ),
-                    TapirModelRuntimes.at(TapirModelRuntimes.QUERY_SAMPLER, size): OnnxModelSource(
+                    TapirModelRuntimes.get_role(TapirModelRuntimes.QUERY_SAMPLER, size): OnnxModelSource(
                         module=graphs.query_sampler,
                         example_inputs={
                             "low_resolution_features": features[size][0],
@@ -181,7 +181,7 @@ class TapirBackendLoader(BackendLoader[TapirParameters, TapirCheckpointConfigura
             is_batched=False,
         )
         for size in dict.fromkeys(levels.refinements):
-            sources[TapirModelRuntimes.at(TapirModelRuntimes.TRACK_REFINER, size)] = OnnxModelSource(
+            sources[TapirModelRuntimes.get_role(TapirModelRuntimes.TRACK_REFINER, size)] = OnnxModelSource(
                 module=graphs.track_refiner,
                 example_inputs={
                     "low_resolution_features": features[size][0],

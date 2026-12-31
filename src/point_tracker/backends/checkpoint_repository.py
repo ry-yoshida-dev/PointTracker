@@ -72,7 +72,7 @@ class CheckpointRepository:
         return ModelWeights(
             name=name,
             file=self.remote_file(filename, sha256=sha256, size_bytes=size_bytes),
-            weight_format=CheckpointFormat.of(filename),
+            weight_format=CheckpointFormat.from_filename(filename),
             weights_license=weights_license,
             origin=origin,
             training_datasets=training_datasets,

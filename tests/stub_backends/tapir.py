@@ -22,16 +22,16 @@ class StubTapir:
     def __init__(self) -> None:
         self.models: dict[str, FunctionModel] = {}
         for size in self.LEVELS.distinct:
-            self.models[TapirModelRuntimes.at(TapirModelRuntimes.ENCODER, size)] = FunctionModel(
+            self.models[TapirModelRuntimes.get_role(TapirModelRuntimes.ENCODER, size)] = FunctionModel(
                 ("frames",), ("low_resolution_features", "high_resolution_features"), self._encode
             )
-            self.models[TapirModelRuntimes.at(TapirModelRuntimes.QUERY_SAMPLER, size)] = FunctionModel(
+            self.models[TapirModelRuntimes.get_role(TapirModelRuntimes.QUERY_SAMPLER, size)] = FunctionModel(
                 ("low_resolution_features", "high_resolution_features", "query_points"),
                 ("low_resolution_query_features", "high_resolution_query_features"),
                 self._sample,
             )
         for size in self.LEVELS.refinements:
-            self.models[TapirModelRuntimes.at(TapirModelRuntimes.TRACK_REFINER, size)] = FunctionModel(
+            self.models[TapirModelRuntimes.get_role(TapirModelRuntimes.TRACK_REFINER, size)] = FunctionModel(
                 (
                     "low_resolution_features",
                     "high_resolution_features",

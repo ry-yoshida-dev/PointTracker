@@ -17,7 +17,7 @@ class CheckpointFormat:
     SAFETENSORS_SUFFIX: ClassVar[str] = ".safetensors"
 
     @classmethod
-    def of(cls, filename: str) -> WeightFormat:
+    def from_filename(cls, filename: str) -> WeightFormat:
         """
         Return the format of a checkpoint.
 
