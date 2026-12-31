@@ -121,8 +121,8 @@ class TrackOnBackendLoader(BackendLoader[TrackOnParameters, TrackOnCheckpointCon
         if not checkpoint.additional_file_paths:
             raise ValueError(
                 f"{checkpoint.weights_path.name} comes without its DINOv3 backbone. Set parameters.backbone_file to a "
-                + "local model.safetensors of facebook/dinov3-vits16plus-pretrain-lvd1689m, or name weights of the catalog, "
-                + "which bring it."
+                + "local model.safetensors of facebook/dinov3-vits16plus-pretrain-lvd1689m, or name weights of the "
+                + "catalog, which bring it."
             )
         return checkpoint.additional_file_paths[0]
 
