@@ -171,6 +171,15 @@ def test_estimates_keep_motion_scores_when_joined() -> None:
         joined.with_backward(queries, lambda _: estimate_of(0, [[1.0], [1.0]]))
 
 
+def test_motion_scores_before_the_query_come_from_the_reversed_video() -> None:
+    forward: TrackEstimate = moving_estimate_of(0, [[0.0], [0.1], [0.2]])
+    query: QueryPoints = QueryPoints(frame_indices=np.array([2]), coordinates=np.zeros((1, 2)))
+
+    both: TrackEstimate = forward.with_backward(query, lambda _: moving_estimate_of(0, [[0.7], [0.8], [0.9]]))
+
+    np.testing.assert_array_equal(both.motion_scores, [[0.9], [0.8], [0.2]])
+
+
 def moving_tracks() -> PointTracks:
     coordinates: Float64Array = np.zeros((2, 3, 2))
     coordinates[0, 2] = np.nan
