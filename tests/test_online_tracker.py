@@ -1,11 +1,12 @@
 import numpy as np
 import pytest
 from image_container import ImageBatch
+from image_tools import ImageSize
 from PIL import Image
 
 from point_tracker import CoordinatesPointSelector, OnlinePointTracker, PointFrame, PointTracks
 
-from .conftest import SETTLING_DELAY
+from .conftest import FRAME_HEIGHT, FRAME_WIDTH, SETTLING_DELAY
 
 
 def test_tracker_settles_frames_after_the_delay(online_tracker: OnlinePointTracker, frames: ImageBatch) -> None:
@@ -58,3 +59,19 @@ def test_tracker_for_a_new_video_starts_without_frames_and_points(
     assert (other.frame_count, len(other.point_ids)) == (1, 0)
     assert other.license is online_tracker.license
     assert other.visibility_threshold == online_tracker.visibility_threshold
+
+
+def test_a_video_without_frames_finishes_without_results(online_tracker: OnlinePointTracker) -> None:
+    assert online_tracker.image_size is None and not online_tracker.is_finished
+    assert online_tracker.finish() == ()
+    with pytest.raises(ValueError, match="finished"):
+        online_tracker.finish()
+
+
+def test_a_rejected_query_leaves_the_tracker_as_it_was(online_tracker: OnlinePointTracker, frames: ImageBatch) -> None:
+    online_tracker.track(frames[0], CoordinatesPointSelector.from_coordinates([(5.0, 5.0)]))
+    with pytest.raises(ValueError, match="lie in"):
+        online_tracker.track(frames[1], CoordinatesPointSelector.from_coordinates([(-1.0, 5.0)]))
+
+    assert online_tracker.image_size == ImageSize(width=FRAME_WIDTH, height=FRAME_HEIGHT)
+    assert (online_tracker.frame_count, len(online_tracker.point_ids)) == (1, 1)

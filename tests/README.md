@@ -19,13 +19,14 @@ authors' predictors on real checkpoints (marked `slow`, skipped unless `pytest -
 | [code_on_load.py](./code_on_load.py) | `CodeOnLoad`: an object that runs code when unpickled. |
 | [test_point_selectors.py](./test_point_selectors.py) | Grid layouts, the coordinates, grid, mask and dense selectors, and reversed query points. |
 | [test_frame_window.py](./test_frame_window.py) | `FrameWindow` sliding, padding and size checks. |
-| [test_frame_adapters.py](./test_frame_adapters.py) | CoTracker frame resizing and coordinate round trips, one-pixel frames included. |
-| [test_results.py](./test_results.py) | `PointTracks` selection, frames and gathering, conversion to `Points2D`, visibility checks, `TrackEstimate` joining, motion scores and `TrackRenderer`. |
+| [test_frame_adapters.py](./test_frame_adapters.py) | CoTracker frame resizing and coordinate round trips, one-pixel frames included, and rejected sizes and channel orders. |
+| [test_results.py](./test_results.py) | `PointTracks` selection, frames and gathering, conversion to `Points2D`, visibility checks, rejected malformed results, `TrackEstimate` joining, motion scores and `TrackRenderer`. |
 | [test_track_renderer.py](./test_track_renderer.py) | `TrackRenderer` markers, trails, occluded and untracked points, stable colors, frame inputs and rejected arguments. |
 | [test_offline_tracker.py](./test_offline_tracker.py) | Numbering of points, both tracking directions, no points, the visibility threshold, and gathering and checks of frames. |
 | [test_online_tracker.py](./test_online_tracker.py) | Settling after the model's delay, gathering into tracks, finishing, frame size checks and trackers for new videos. |
 | [test_online_replay.py](./test_online_replay.py) | Offline tracking with an online model, forward and in both directions, from the first query frame or the first frame. |
 | [test_settings.py](./test_settings.py) | The loader of each backend, whether it tracks online and the parameters it rejects, settings out of range, imports of the chosen backend only, and the TAPNext state of new queries. |
+| [test_configurations.py](./test_configurations.py) | Limits of the parameters and of the checkpoint configuration of every backend, and the sizes and windows they give. |
 | [test_backend_loader.py](./test_backend_loader.py) | ONNX export of a toy backend tracking like PyTorch, model names of its Triton export, reading of the record of an earlier export, rejection of an export made for another runtime or backend, of exporting an export and of unknown parameters, use checks of checkpoints and exports, and rejection of what cannot track online. |
 | [test_checkpoint_resolver.py](./test_checkpoint_resolver.py) | Catalog, other Hub and local checkpoints on a stub Hub: pinning, digests, licensing, revisions, the pickle scan, and the declarations of the catalog. |
 | [test_cotracker3.py](./test_cotracker3.py) | CoTracker3 on stub models: query positions, support grid, frame batching, window settling and carrying, late points and replay. |

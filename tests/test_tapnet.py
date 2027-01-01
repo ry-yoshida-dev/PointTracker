@@ -52,6 +52,20 @@ def test_frame_adapter_scales_values_to_minus_one_one() -> None:
     assert float(resized.min()) == -1.0 and float(resized.max()) == 1.0
 
 
+def test_frame_adapter_resizes_between_pixel_centers() -> None:
+    pixels: torch.Tensor = torch.zeros((1, 3, 1, 2), dtype=torch.uint8)
+    pixels[..., 1] = 255
+    size: ImageSize = ImageSize(width=4, height=1)
+    frame_adapter: TapnetFrameAdapter = TapnetFrameAdapter(
+        image_size=ImageSize(width=2, height=1), model_size=size, coordinate_size=size
+    )
+
+    resized: torch.Tensor = frame_adapter.prepare(ImageBatch.from_tensor(pixels))
+
+    # The new pixel centers lie at -0.25, 0.25, 0.75 and 1.25 between the two old ones at 0 and 1.
+    np.testing.assert_allclose(resized[0, 0, 0].numpy(), [-1.0, -0.5, 0.5, 1.0], atol=1e-5)
+
+
 @pytest.mark.parametrize("point_batch_size", [1, 2, 8])
 def test_tapir_averages_refinement_levels_over_point_batches(point_batch_size: int) -> None:
     stub: StubTapir = StubTapir()
@@ -134,3 +148,37 @@ def test_tapnext_online_adds_points_on_their_frame() -> None:
     assert empty.point_count == 0
     np.testing.assert_allclose(last.coordinates[0], [[4.0, 5.0], [10.0, 20.0]], atol=1e-5)
     assert [int(call["frame_index"]) for call in stub.step.calls] == [0, 1, 2]
+
+
+def test_offline_models_without_points_estimate_none() -> None:
+    stub: StubTapNext = StubTapNext()
+    tapnext: TapNextOfflineTrackingModel = TapNextOfflineTrackingModel(
+        stub.runtimes(), StubTapNext.CONFIGURATION, is_certainty_weighted=False
+    )
+    queries: QueryPoints = QueryPoints(frame_indices=np.zeros(0, dtype=np.int64), coordinates=np.zeros((0, 2)))
+
+    for model in (tapnext, StubTapir().model(frame_batch_size=2, point_batch_size=2)):
+        estimate: TrackEstimate = model.track(frames_of(3), queries, is_bidirectional=True)
+        assert (estimate.frame_count, estimate.point_count) == (3, 0)
+
+
+def test_causal_tapir_accepts_frames_before_the_first_point() -> None:
+    tracker: OnlineTrackingModel = StubCausalTapir().open_online_model(4)
+
+    empty: TrackEstimate = tracker.track(frames_of(1), np.zeros((0, 2)))
+    first: TrackEstimate = tracker.track(frames_of(1), np.array([[3.0, 4.0]]))
+
+    assert (empty.first_frame_index, empty.frame_count, empty.point_count) == (0, 1, 0)
+    assert first.first_frame_index == 1
+    np.testing.assert_allclose(first.coordinates[0], [[3.0, 4.0]], atol=1e-5)
+
+
+def test_tapnext_online_settles_every_frame_at_once() -> None:
+    tracker: OnlineTrackingModel = TapNextOnlineTrackingModel(
+        StubTapNext().runtimes(), StubTapNext.CONFIGURATION, is_certainty_weighted=False
+    )
+    tracker.track(frames_of(1), np.array([[3.0, 4.0], [5.0, 6.0]]))
+
+    rest: TrackEstimate = tracker.finish()
+
+    assert (rest.first_frame_index, rest.frame_count, rest.point_count) == (1, 0, 2)

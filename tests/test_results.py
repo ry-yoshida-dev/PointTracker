@@ -1,4 +1,5 @@
 import dataclasses
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
@@ -18,6 +19,9 @@ from point_tracker import (
 )
 
 from .conftest import FRAME_HEIGHT, FRAME_WIDTH
+
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
 
 
 def tracks_of(offline_tracker: OfflinePointTracker, frames: ImageBatch) -> PointTracks:
@@ -214,3 +218,112 @@ def test_motion_scores_are_checked(offline_tracker: OfflinePointTracker, frames:
     for motion_scores in (np.zeros((2, 2)), np.full((2, 3), 1.5)):
         with pytest.raises(ValueError, match="motion_scores must"):
             dataclasses.replace(moving_tracks(), motion_scores=motion_scores)
+
+
+def require_rejection(valid: "DataclassInstance", changes: dict[str, object], message: str) -> None:
+    dataclasses.replace(valid)
+    with pytest.raises(ValueError, match=message):
+        dataclasses.replace(valid, **changes)
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"first_frame_index": -1}, "first_frame_index must not be negative"),
+        ({"coordinates": np.zeros((1, 2, 3))}, "coordinates must have shape"),
+        ({"coordinates": np.zeros((2, 2))}, "coordinates must have shape"),
+        ({"visibility_scores": np.zeros((2, 1))}, "visibility_scores must have shape"),
+        ({"visibility_scores": np.array([[0.5, 1.1]])}, "visibility_scores must be in"),
+        ({"visibility_scores": np.array([[-0.1, 0.5]])}, "visibility_scores must be in"),
+        ({"motion_scores": np.zeros((1, 3))}, "motion_scores must have shape"),
+        ({"motion_scores": np.array([[0.5, 1.1]])}, "motion_scores must be in"),
+        ({"motion_scores": np.array([[-0.1, 0.5]])}, "motion_scores must be in"),
+    ],
+)
+def test_malformed_estimates_are_rejected(changes: dict[str, object], message: str) -> None:
+    require_rejection(estimate_of(0, [[1.0, 2.0]]), changes, message)
+
+
+def test_an_estimate_sees_points_from_the_threshold_on() -> None:
+    estimate: TrackEstimate = TrackEstimate(
+        first_frame_index=0,
+        coordinates=np.array([[[1.0, 1.0], [1.0, 1.0], [np.nan, np.nan]]]),
+        visibility_scores=np.array([[0.5, 0.49, 1.0]]),
+    )
+
+    assert estimate.is_visible(0.5).tolist() == [[True, False, False]]
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"frame_index": -1}, "frame_index must not be negative"),
+        ({"point_ids": np.array([[0, 1, 2]])}, "point_ids must have shape"),
+        ({"point_ids": np.array([0, 1])}, "point_ids must have shape"),
+        ({"coordinates": np.zeros((3, 3))}, "point_ids must have shape"),
+        ({"visibility_scores": np.zeros(2)}, "must have shape"),
+        ({"is_visible": np.zeros(2, dtype=np.bool_)}, "must have shape"),
+    ],
+)
+def test_malformed_frames_are_rejected(changes: dict[str, object], message: str) -> None:
+    require_rejection(moving_tracks().frame(0), changes, message)
+
+
+def test_frames_keep_the_requested_points() -> None:
+    frame: PointFrame = moving_tracks().frame(0)
+
+    kept: PointFrame = frame.select(np.array([True, False, True]))
+
+    assert kept.point_ids.tolist() == [0, 2] and len(kept) == 2
+    # Point 2 has no position yet and point 0 is not visible.
+    assert len(frame.to_points()) == 1 and len(frame.to_points(is_visible_only=False)) == 2
+    assert repr(frame) == "PointFrame(frame_index=0, points=3, visible=1)"
+    with pytest.raises(ValueError, match="is_kept must have shape"):
+        frame.select(np.array([True]))
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"coordinates": np.zeros((2, 3, 3))}, "coordinates must have shape"),
+        ({"coordinates": np.zeros((2, 3))}, "coordinates must have shape"),
+        ({"point_ids": np.array([0, 1])}, "point_ids and query_frame_indices"),
+        ({"query_frame_indices": np.array([0, 1])}, "point_ids and query_frame_indices"),
+        ({"visibility_scores": np.zeros((3, 2))}, "visibility_scores and is_visible"),
+        ({"is_visible": np.zeros((3, 2), dtype=np.bool_)}, "visibility_scores and is_visible"),
+        ({"point_ids": np.array([0, 1, 1])}, "unique"),
+        ({"query_frame_indices": np.array([0, 0, 2])}, "query_frame_indices must be in"),
+        ({"query_frame_indices": np.array([0, 0, -1])}, "query_frame_indices must be in"),
+        ({"visibility_scores": np.full((2, 3), 1.1)}, "visibility_scores must be in"),
+        ({"visibility_scores": np.full((2, 3), -0.1)}, "visibility_scores must be in"),
+    ],
+)
+def test_malformed_tracks_are_rejected(changes: dict[str, object], message: str) -> None:
+    require_rejection(moving_tracks(), changes, message)
+
+
+def test_only_tracked_frames_and_points_can_be_read() -> None:
+    tracks: PointTracks = moving_tracks()
+
+    assert tracks.trajectory(2).query_frame_index == 1 and len(tracks.trajectory(2)) == 2
+    assert repr(tracks) == "PointTracks(frames=2, points=3, image_size=(40, 30))"
+    with pytest.raises(KeyError, match="point 3"):
+        tracks.trajectory(3)
+    with pytest.raises(IndexError):
+        tracks.frame(-1)
+    with pytest.raises(ValueError, match="at least one frame"):
+        PointTracks.from_frames([], np.array([0]))
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"coordinates": np.zeros((2, 3))}, "coordinates must have shape"),
+        ({"coordinates": np.zeros(2)}, "coordinates must have shape"),
+        ({"visibility_scores": np.zeros(3)}, "must have shape"),
+        ({"query_frame_index": 2}, "query_frame_index must be in"),
+        ({"query_frame_index": -1}, "query_frame_index must be in"),
+    ],
+)
+def test_malformed_trajectories_are_rejected(changes: dict[str, object], message: str) -> None:
+    require_rejection(moving_tracks().trajectory(1), changes, message)

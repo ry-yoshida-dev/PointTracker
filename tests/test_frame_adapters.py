@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 import torch
 from array_type import Float64Array
-from image_container import ImageBatch
+from image_container import ChannelOrder, ImageBatch
 from image_tools import ImageSize
 
 from point_tracker.backends.cotracker3.frame_adapter import CoTracker3FrameAdapter
@@ -40,3 +40,15 @@ def test_frame_adapter_rejects_frames_of_another_size() -> None:
 
     with pytest.raises(ValueError):
         frame_adapter.prepare(ImageBatch.from_tensor(torch.zeros((1, 3, 5, 4), dtype=torch.uint8)))
+
+
+def test_frame_adapter_rejects_bgr_frames() -> None:
+    frame_adapter: CoTracker3FrameAdapter = CoTracker3FrameAdapter(
+        image_size=ImageSize(width=4, height=4), model_size=ImageSize(width=8, height=8)
+    )
+    frames: ImageBatch = ImageBatch.from_tensor(
+        torch.zeros((1, 3, 4, 4), dtype=torch.uint8), channel_order=ChannelOrder.BGR
+    )
+
+    with pytest.raises(ValueError, match="RGB"):
+        frame_adapter.prepare(frames)

@@ -57,6 +57,18 @@ def test_invalid_layouts_are_rejected() -> None:
         GridLayout(spacing=0.0)
     with pytest.raises(ValueError):
         DensePointSelector(stride=0)
+    with pytest.raises(ValueError, match="margin"):
+        GridLayout(spacing=1.0, margin=-0.5)
+
+
+def test_grid_layout_with_room_for_one_point_places_it() -> None:
+    np.testing.assert_allclose(GridLayout(spacing=3.0, margin=2.0).points(ImageSize(width=5, height=5)), [[2.0, 2.0]])
+
+
+def test_coordinates_must_be_finite() -> None:
+    for value in (float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="finite"):
+            CoordinatesPointSelector.from_coordinates([(1.0, value)])
 
 
 def test_query_points_reversed_renumbers_frames() -> None:
